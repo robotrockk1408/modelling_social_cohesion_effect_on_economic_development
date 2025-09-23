@@ -17,12 +17,18 @@ df[num_cols] = (df[num_cols]
 
 # print(df["MEASURE_FULL"].nunique())
 
-# Example: pivot measures to columns, if that helps analysis
+# # deduplicate and sort
+df = (df.drop_duplicates(subset=["REF_AREA", "REFERENCE_AREA",
+                                 "MEASURE", "MEASURE_FULL", "UNIT_MEASURE", "UNIT_OF_MEASURE",
+                              "DOMAIN", "DOMAIN_FULL", "TIME_PERIOD", "OBS_STATUS"])
+        .sort_values(["MEASURE","UNIT_MEASURE","REF_AREA","TIME_PERIOD"]))
+
+# Pivot MEASURE_FULL to columns
 wide = df.pivot_table(index=["REF_AREA", "REFERENCE_AREA", "UNIT_MEASURE", "UNIT_OF_MEASURE",
                               "DOMAIN", "DOMAIN_FULL", "TIME_PERIOD"],
                       columns="MEASURE_FULL", values="OBS_VALUE").reset_index()
 
-# print(wide.iloc[:, 30:35].head())
+print(wide.shape)
 
 # CONTINUE FROM HERE
 
@@ -34,14 +40,10 @@ wide = df.pivot_table(index=["REF_AREA", "REFERENCE_AREA", "UNIT_MEASURE", "UNIT
 #     return g
 # df = df.groupby(["COUNTRY","SUBJECT"], group_keys=False).apply(rebase)
 #
-# # deduplicate and sort
-# df = (df.drop_duplicates(subset=["LOCATION","DATE","SUBJECT","MEASURE","UNIT"])
-#         .sort_values(["LOCATION","DATE","SUBJECT","MEASURE"]))
-#
-# handle missing values
-# df["VALUE"] = df["VALUE"].astype("float64")
-#
+# #
+
 # Check for breaks and outliers
-# df["POPDIF"] = df.groupby(["COUNTRY", "SUBJECT"])["VALUE"].pct_change()
-#
+df["POPDIF"] = df.groupby(["REF_AREA", "MEASURE_FULL", "UNIT_MEASURE", "TIME_PERIOD"])["OBS_VALUE"].pct_change()
+outliers = df[abs(df["POPDIF"]) > 0.5]
+print(outliers)
 # OUTPUT CSV JUST IN CASE
