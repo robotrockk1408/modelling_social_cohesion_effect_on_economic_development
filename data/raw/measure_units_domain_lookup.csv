@@ -1,0 +1,48 @@
+MEASURE_FULL,MEASURE,UNIT_OF_MEASURE,UNIT_MEASURE,DOMAIN,DOMAIN_FULL
+Homicides,10_1,Deaths per 100 000 inhabitants,DT_10P5HB,HSL_10,Safety
+Feeling safe at night,10_2,Percentage of population aged 15 years or over,PT_POP_Y_GE15,HSL_10,Safety
+Not feeling safe at night,10_2_DEP,Percentage of population aged 15 years or over,PT_POP_Y_GE15,HSL_10,Safety
+Road deaths,10_3,Deaths per 100 000 inhabitants,DT_10P5HB,HSL_10,Safety
+Life satisfaction,11_1,0-10 scale,0_TO_10,HSL_11,Subjective well-being
+Households and NPISHs net adjusted disposable income per capita,1_1,"US dollars per person, PPP converted",USD_PPP_PS,HSL_1,Income and wealth
+Median net wealth,1_3,"US dollars per household, PPP converted",USD_HH_PPP,HSL_1,Income and wealth
+Household disposable income below the relative income poverty line,1_4,Percentage of population,PT_POP,HSL_1,Income and wealth
+Difficulty making ends meet,1_5,Percentage of population aged 16 years or over,PT_POP_Y_GE16,HSL_1,Income and wealth
+Employment rate,2_1,Percentage of population aged 25-64 years,PT_POP_Y25T64,HSL_2,Work and job quality
+Gender wage gap (Same Decile),2_2,Percentage of wages of men in the same decile,PT_WG_SAL_M_D,HSL_2,Work and job quality
+Gender wage gap (Median),2_2,Percentage of the median wages of men,PT_WG_SAL_M_MEDIAN,HSL_2,Work and job quality
+Long-term unemployment rate,2_3,Percentage of labour force,PT_LF,HSL_2,Work and job quality
+"Youth not in employment, education or training",2_4,Percentage of population aged 15-24 years,PT_POP_Y15T24,HSL_2,Work and job quality
+Labour market insecurity,2_5,Percentage of previous earnings lost,PT_EARN_PRVS_LST,HSL_2,Work and job quality
+Average annual gross earnings,2_8,"US dollars, PPP converted",USD_PPP,HSL_2,Work and job quality
+Full-time employees earning less than two-thirds of gross median earnings,2_8_DEP,Percentage of full-time employees,PT_SAL_FT,HSL_2,Work and job quality
+Job satisfaction,2_9,0-10 scale,0_TO_10,HSL_2,Work and job quality
+Households living in overcrowded conditions,3_1,Percentage of households,PT_HH,HSL_3,Housing
+Housing affordability,3_2,Percentage of household gross adjusted disposable income,PT_B7G_S14,HSL_3,Housing
+Housing cost overburden,3_3,Percentage of households,PT_HH,HSL_3,Housing
+Households with internet access at home,3_4,Percentage of households,PT_HH,HSL_3,Housing
+Inability to keep home adequately warm,3_5,Percentage of population aged 16 years or over,PT_POP_Y_GE16,HSL_3,Housing
+Time off,4_1,Hours per day,H_D,HSL_4,Work-life balance
+Long unpaid working hours,4_2,Percentage of population aged 15-64 years,PT_POP_Y15T64,HSL_4,Work-life balance
+Gender gap in working hours,4_3,Minutes per day,MN_D,HSL_4,Work-life balance
+Satisfaction with time use,4_4,0-10 scale,0_TO_10,HSL_4,Work-life balance
+Life expectancy at birth,5_1,Years,Y,HSL_5,Health
+Perceived health as positive,5_2,Percentage of population aged 16 years or over,PT_POP_Y_GE16,HSL_5,Health
+Perceived health as negative,5_2_DEP,Percentage of population aged 16 years or over,PT_POP_Y_GE16,HSL_5,Health
+"Deaths from suicide, alcohol, drugs",5_3,Deaths per 100 000 inhabitants,DT_10P5HB,HSL_5,Health
+Self-reported depression,5_4,Percentage of population aged 15 years or over,PT_POP_Y_GE15,HSL_5,Health
+"Students with low skills in reading, mathematics and science",6_1_DEP,Percentage of students,PT_ST,HSL_6,Knowledge and skills
+"Students with low skills in reading, mathematics and science",6_2_DEP,Percentage of students,PT_ST,HSL_6,Knowledge and skills
+"Students with low skills in reading, mathematics and science",6_3_DEP,Percentage of students,PT_ST,HSL_6,Knowledge and skills
+Adults with low numeracy skills,6_4_DEP,Percentage of students,PT_ST,HSL_6,Knowledge and skills
+Adults with low literacy skills,6_5_DEP,Percentage of students,PT_ST,HSL_6,Knowledge and skills
+Social support,7_1,Percentage of population aged 15 years or over,PT_POP_Y_GE15,HSL_7,Social connections
+Lack of social support,7_1_DEP,Percentage of population aged 15 years or over,PT_POP_Y_GE15,HSL_7,Social connections
+Time spent in social interactions,7_2,Hours per week,H_WK,HSL_7,Social connections
+Satisfaction with personal relationships,7_3,0-10 scale,0_TO_10,HSL_7,Social connections
+Feeling lonely,7_4,Percentage of population aged 16 years or over,PT_POP_Y_GE16,HSL_7,Social connections
+Having a say in government,8_1,Percentage of population aged 16-65 years,PT_POP_Y16T65,HSL_8,Civic engagement
+Not having a say in government,8_1_DEP,Percentage of population aged 16-65 years,PT_POP_Y16T65,HSL_8,Civic engagement
+Voter turnout,8_2,Percentage of votes,PT_VOTES,HSL_8,Civic engagement
+Access to green space,9_1,Percentage of urban population,PT_POP_URB,HSL_9,Environmental quality
+Exposed to air pollution,9_2,Percentage of population,PT_POP,HSL_9,Environmental quality

@@ -30,12 +30,25 @@ df["POPDIF"] = df.groupby(["REF_AREA", "MEASURE_FULL", "UNIT_MEASURE", "TIME_PER
 outliers = df[abs(df["POPDIF"]) > 0.5]
 print(outliers)
 
+# Define the mapping only for Gender wage gap
+unit_mapping = {
+    'PT_WG_SAL_M_D': 'Same Decile',
+    'PT_WG_SAL_M_MEDIAN': 'Median'
+}
+
+# Apply custom naming only to Gender wage gap rows
+def create_measure_unit(row):
+    if row['MEASURE_FULL'] == 'Gender wage gap':
+        return f"Gender wage gap ({unit_mapping.get(row['UNIT_MEASURE'], row['UNIT_MEASURE'])})"
+    else:
+        return row['MEASURE_FULL']  # Keep original name for all other measures
+
+df['MEASURE_FULL'] = df.apply(create_measure_unit, axis=1)
 # Output clean CSV
 df.to_csv("data/raw/clean_oecd.csv", index=False)
 
 # Pivot MEASURE_FULL to columns
-wide = df.pivot_table(index=["REF_AREA", "REFERENCE_AREA", "UNIT_MEASURE", "UNIT_OF_MEASURE",
-                              "DOMAIN", "DOMAIN_FULL", "TIME_PERIOD"],
+wide = df.pivot_table(index=["REF_AREA", "REFERENCE_AREA", "TIME_PERIOD"],
                       columns="MEASURE_FULL", values="OBS_VALUE").reset_index()
 
 for value in df['MEASURE_FULL'].unique():
@@ -65,7 +78,8 @@ columns_to_normalize = [
     'Household disposable income below the relative income poverty line',
     'Difficulty making ends meet',
     'Employment rate',
-    'Gender wage gap',
+    "Gender wage gap (Same Decile)",
+    "Gender wage gap (Median)",
     'Long-term unemployment rate',
     'Youth not in employment, education or training',
     'Labour market insecurity',
