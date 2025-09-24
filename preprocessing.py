@@ -1,4 +1,6 @@
 import pandas as pd
+from scipy.stats import zscore
+import numpy as np
 df = pd.read_csv("data/raw/oecd_eu_life_satisfaction.csv", dtype=str)  # read as string first to avoid silent coercion
 
 df = df.rename(columns={'Domain': 'Domain full', "Time period":"Time period full", "Measure": "Measure full"})
@@ -23,12 +25,21 @@ df = (df.drop_duplicates(subset=["REF_AREA", "REFERENCE_AREA",
                               "DOMAIN", "DOMAIN_FULL", "TIME_PERIOD", "OBS_STATUS"])
         .sort_values(["MEASURE","UNIT_MEASURE","REF_AREA","TIME_PERIOD"]))
 
+# Check for breaks and outliers
+df["POPDIF"] = df.groupby(["REF_AREA", "MEASURE_FULL", "UNIT_MEASURE", "TIME_PERIOD"])["OBS_VALUE"].pct_change()
+outliers = df[abs(df["POPDIF"]) > 0.5]
+print(outliers)
+
+# Output clean CSV
+df.to_csv("data/raw/clean_oecd.csv", index=False)
+
 # Pivot MEASURE_FULL to columns
 wide = df.pivot_table(index=["REF_AREA", "REFERENCE_AREA", "UNIT_MEASURE", "UNIT_OF_MEASURE",
                               "DOMAIN", "DOMAIN_FULL", "TIME_PERIOD"],
                       columns="MEASURE_FULL", values="OBS_VALUE").reset_index()
 
-print(wide.shape)
+for value in df['MEASURE_FULL'].unique():
+    print(value)
 
 # CONTINUE FROM HERE
 
@@ -42,8 +53,74 @@ print(wide.shape)
 #
 # #
 
-# Check for breaks and outliers
-df["POPDIF"] = df.groupby(["REF_AREA", "MEASURE_FULL", "UNIT_MEASURE", "TIME_PERIOD"])["OBS_VALUE"].pct_change()
-outliers = df[abs(df["POPDIF"]) > 0.5]
-print(outliers)
+# Normalization
+columns_to_normalize = [
+    'Homicides',
+    'Feeling safe at night',
+    'Not feeling safe at night',
+    'Road deaths',
+    'Life satisfaction',
+    'Households and NPISHs net adjusted disposable income per capita',
+    'Median net wealth',
+    'Household disposable income below the relative income poverty line',
+    'Difficulty making ends meet',
+    'Employment rate',
+    'Gender wage gap',
+    'Long-term unemployment rate',
+    'Youth not in employment, education or training',
+    'Labour market insecurity',
+    'Average annual gross earnings',
+    'Full-time employees earning less than two-thirds of gross median earnings',
+    'Job satisfaction',
+    'Households living in overcrowded conditions',
+    'Housing affordability',
+    'Housing cost overburden',
+    'Households with internet access at home',
+    'Inability to keep home adequately warm',
+    'Time off',
+    'Long unpaid working hours',
+    'Gender gap in working hours',
+    'Satisfaction with time use',
+    'Life expectancy at birth',
+    'Perceived health as positive',
+    'Perceived health as negative',
+    'Deaths from suicide, alcohol, drugs',
+    'Self-reported depression',
+    'Students with low skills in reading, mathematics and science',
+    'Adults with low numeracy skills',
+    'Adults with low literacy skills',
+    'Social support',
+    'Lack of social support',
+    'Time spent in social interactions',
+    'Satisfaction with personal relationships',
+    'Feeling lonely',
+    'Having a say in government',
+    'Not having a say in government',
+    'Voter turnout',
+    'Access to green space',
+    'Exposed to air pollution'
+]
+
+# Check which columns exist in the dataframe
+existing_columns = [col for col in columns_to_normalize if col in wide.columns]
+missing_columns = [col for col in columns_to_normalize if col not in wide.columns]
+
+print(f"Found {len(existing_columns)} columns to normalize")
+if missing_columns:
+    print(f"Missing columns: {missing_columns}")
+
+for col in existing_columns:
+    wide[f'{col}_zscore'] = zscore(wide[col], nan_policy='omit')
+
+# Alternative: normalize all at once (creates new columns with _zscore suffix)
+# df_normalized = df.copy()
+# for col in existing_columns:
+#     df_normalized[f'{col}_zscore'] = (df[col] - df[col].mean()) / df[col].std()
+
+print("Normalization complete. New columns created with '_zscore' suffix.")
 # OUTPUT CSV JUST IN CASE
+# Get all original columns that are NOT the ones being normalized
+id_cols = [col for col in wide.columns if col not in existing_columns and not col.endswith('_zscore')]
+# Save original + normalized columns side by side for comparison
+comparison_cols = id_cols + existing_columns + [f'{col}_zscore' for col in existing_columns]
+wide[comparison_cols].to_csv("data/raw/original_vs_normalized.csv", index=False)
