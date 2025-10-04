@@ -98,7 +98,7 @@ axes[0, 1].grid(True)
 loadings = pca.components_[:5, :].T  # Transpose for variables as rows
 loadings_df = pd.DataFrame(loadings,
                            columns=[f'PC{i + 1}' for i in range(5)],
-                           index=[col.replace('_zscore', '') for col in zscore_cols])
+                           index=[col.replace('_zscore', '') for col in pca_data.columns])
 
 sns.heatmap(loadings_df, annot=False, cmap='RdBu_r', center=0,
             ax=axes[1, 0], cbar_kws={'label': 'Loading'})
@@ -114,47 +114,47 @@ axes[1, 1].grid(True)
 
 plt.tight_layout()
 plt.show()
-#
-# # Step 7: Get component loadings for interpretation
-# print("\n=== TOP LOADINGS FOR FIRST 3 COMPONENTS ===")
-# for i in range(3):
-#     print(f"\nPrincipal Component {i + 1} (explains {explained_variance_ratio[i] * 100:.1f}% variance):")
-#
-#     # Get loadings for this component
-#     component_loadings = pd.DataFrame({
-#         'Variable': [col.replace('_zscore', '') for col in zscore_cols],
-#         'Loading': pca.components_[i, :]
-#     })
-#
-#     # Sort by absolute loading value
-#     component_loadings['Abs_Loading'] = np.abs(component_loadings['Loading'])
-#     top_loadings = component_loadings.sort_values('Abs_Loading', ascending=False).head(10)
-#
-#     for _, row in top_loadings.iterrows():
-#         print(f"  {row['Variable']}: {row['Loading']:.3f}")
-#
-# # Step 8: Create reduced dataset with optimal number of components
-# optimal_n_components = n_80  # Use 80% variance threshold
-# pca_optimal = PCA(n_components=optimal_n_components)
-# pca_reduced = pca_optimal.fit_transform(pca_data)
-#
-# # Create DataFrame with principal components
-# pca_df = pd.DataFrame(pca_reduced,
-#                       columns=[f'PC{i + 1}' for i in range(optimal_n_components)],
-#                       index=pca_data.index)
-#
-# print(f"\n=== REDUCED DATASET ===")
-# print(f"Original: {pca_data.shape[1]} variables")
-# print(f"Reduced: {pca_df.shape[1]} principal components")
-# print(f"Variance retained: {pca_optimal.explained_variance_ratio_.sum() * 100:.1f}%")
-#
-# # Step 9: Save results
-# pca_df.to_csv('pca_components.csv')
-# loadings_full = pd.DataFrame(pca_optimal.components_.T,
-#                              columns=[f'PC{i + 1}' for i in range(optimal_n_components)],
-#                              index=[col.replace('_zscore', '') for col in zscore_cols])
-# loadings_full.to_csv('pca_loadings.csv')
-#
-# print("\nFiles saved:")
-# print("- pca_components.csv: Principal component scores")
-# print("- pca_loadings.csv: Variable loadings on each component")
+
+# Step 7: Get component loadings for interpretation
+print("\n=== TOP LOADINGS FOR FIRST 3 COMPONENTS ===")
+for i in range(3):
+    print(f"\nPrincipal Component {i + 1} (explains {explained_variance_ratio[i] * 100:.1f}% variance):")
+
+    # Get loadings for this component
+    component_loadings = pd.DataFrame({
+        'Variable': [col.replace('_zscore', '') for col in pca_data.columns],
+        'Loading': pca.components_[i, :]
+    })
+
+    # Sort by absolute loading value
+    component_loadings['Abs_Loading'] = np.abs(component_loadings['Loading'])
+    top_loadings = component_loadings.sort_values('Abs_Loading', ascending=False).head(10)
+
+    for _, row in top_loadings.iterrows():
+        print(f"  {row['Variable']}: {row['Loading']:.3f}")
+
+# Step 8: Create reduced dataset with optimal number of components
+optimal_n_components = n_80  # Use 80% variance threshold
+pca_optimal = PCA(n_components=optimal_n_components)
+pca_reduced = pca_optimal.fit_transform(pca_data)
+
+# Create DataFrame with principal components
+pca_df = pd.DataFrame(pca_reduced,
+                      columns=[f'PC{i + 1}' for i in range(optimal_n_components)],
+                      index=pca_data.index)
+
+print(f"\n=== REDUCED DATASET ===")
+print(f"Original: {pca_data.shape[1]} variables")
+print(f"Reduced: {pca_df.shape[1]} principal components")
+print(f"Variance retained: {pca_optimal.explained_variance_ratio_.sum() * 100:.1f}%")
+
+# Step 9: Save results
+pca_df.to_csv('data/pca_components.csv')
+loadings_full = pd.DataFrame(pca_optimal.components_.T,
+                             columns=[f'PC{i + 1}' for i in range(optimal_n_components)],
+                             index=[col.replace('_zscore', '') for col in pca_data.columns])
+loadings_full.to_csv('data/pca_loadings.csv')
+
+print("\nFiles saved:")
+print("- pca_components.csv: Principal component scores")
+print("- pca_loadings.csv: Variable loadings on each component")
