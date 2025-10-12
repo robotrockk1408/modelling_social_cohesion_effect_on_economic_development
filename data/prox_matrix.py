@@ -4,7 +4,7 @@
 import pandas as pd
 import numpy as np
 
-df = pd.read_csv('D:\SC_GRP\git_clone\data\\raw\original_vs_normalized.csv') #("D:\SC_GRP\git_clone\data\original_vs_normalized.csv")
+df = pd.read_csv(r'D:\SC_GRP\git_clone\data\raw\original_vs_normalized.csv') #("D:\SC_GRP\git_clone\data\original_vs_normalized.csv")
 countries = df["REFERENCE_AREA"].unique()
 # print(countries)
 
@@ -94,8 +94,8 @@ print("\nRow sums (should be 1.0 except for isolated countries):")
 print(W_row_std_df.sum(axis=1))
 
 # Save to CSV files
-W_df.to_csv('data/analysis/spatial_weights_binary.csv')
-W_row_std_df.to_csv('data/analysis/spatial_weights_row_standardized.csv')
+W_df.to_csv(r'D:\SC_GRP\git_clone/data/analysis/spatial_weights_binary.csv')
+W_row_std_df.to_csv(r'D:\SC_GRP\git_clone/data/analysis/spatial_weights_row_standardized.csv')
 
 print("\n" + "="*80)
 print("Files saved:")
@@ -103,8 +103,8 @@ print("- spatial_weights_binary.csv: Binary adjacency matrix (0/1)")
 print("- spatial_weights_row_standardized.csv: Row-standardized weights")
 
 # Export as numpy array for direct use in SAR models
-np.save('data/analysis/spatial_weights_W.npy', W)
-np.save('data/analysis/spatial_weights_W_row_std.npy', W_row_std)
+np.save(r'D:\SC_GRP\git_clone/data/analysis/spatial_weights_W.npy', W)
+np.save(r'D:\SC_GRP\git_clone/data/analysis/spatial_weights_W_row_std.npy', W_row_std)
 
 print("- spatial_weights_W.npy: Binary matrix (numpy format)")
 print("- spatial_weights_W_row_std.npy: Row-standardized matrix (numpy format)")
