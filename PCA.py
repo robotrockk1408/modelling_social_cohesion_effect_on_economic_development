@@ -94,15 +94,15 @@ axes[0, 1].set_title('Cumulative Explained Variance')
 axes[0, 1].legend()
 axes[0, 1].grid(True)
 
-# Component loadings heatmap (first 5 components)
-loadings = pca.components_[:5, :].T  # Transpose for variables as rows
+# Component loadings heatmap (first 8 components)
+loadings = pca.components_[:8, :].T  # Transpose for variables as rows
 loadings_df = pd.DataFrame(loadings,
-                           columns=[f'PC{i + 1}' for i in range(5)],
+                           columns=[f'PC{i + 1}' for i in range(8)],
                            index=[col.replace('_zscore', '') for col in pca_data.columns])
 
 sns.heatmap(loadings_df, annot=False, cmap='RdBu_r', center=0,
             ax=axes[1, 0], cbar_kws={'label': 'Loading'})
-axes[1, 0].set_title('Component Loadings (First 5 PCs)')
+axes[1, 0].set_title('Component Loadings (First 8 PCs)')
 axes[1, 0].set_xlabel('Principal Component')
 
 # PC1 vs PC2 scatter (if you have country/time identifiers)
@@ -134,7 +134,7 @@ for i in range(3):
         print(f"  {row['Variable']}: {row['Loading']:.3f}")
 
 # Step 8: Create reduced dataset with optimal number of components
-optimal_n_components = n_80  # Use 80% variance threshold
+optimal_n_components = n_90  # Use 90% variance threshold
 pca_optimal = PCA(n_components=optimal_n_components)
 pca_reduced = pca_optimal.fit_transform(pca_data)
 
