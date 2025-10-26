@@ -143,18 +143,38 @@ pca_df = pd.DataFrame(pca_reduced,
                       columns=[f'PC{i + 1}' for i in range(optimal_n_components)],
                       index=pca_data.index)
 
+# Add country and year information back to the PCA results
+# Merge with original dataframe to get Country and Year
+pca_df = pca_df.reset_index()  # Reset index to make it a column
+pca_df = pca_df.merge(df[['REFERENCE_AREA', 'TIME_PERIOD']].drop_duplicates(),
+                      left_on='index',
+                      right_index=True,
+                      how='left')
+
+# Rename columns for clarity
+pca_df = pca_df.rename(columns={
+    'REFERENCE_AREA': 'Country',
+    'TIME_PERIOD': 'Year'
+})
+
+# Reorder columns: Country, Year, then PCs
+pc_columns = [f'PC{i + 1}' for i in range(optimal_n_components)]
+pca_df = pca_df[['Country', 'Year'] + pc_columns]
+
 print(f"\n=== REDUCED DATASET ===")
 print(f"Original: {pca_data.shape[1]} variables")
-print(f"Reduced: {pca_df.shape[1]} principal components")
+print(f"Reduced: {optimal_n_components} principal components")
 print(f"Variance retained: {pca_optimal.explained_variance_ratio_.sum() * 100:.1f}%")
+print(f"\nDataset preview:")
+print(pca_df.head())
 
 # Step 9: Save results
-pca_df.to_csv('data/pca_components.csv')
+pca_df.to_csv('data/pca_components.csv', index=False)
 loadings_full = pd.DataFrame(pca_optimal.components_.T,
                              columns=[f'PC{i + 1}' for i in range(optimal_n_components)],
                              index=[col.replace('_zscore', '') for col in pca_data.columns])
 loadings_full.to_csv('data/pca_loadings.csv')
 
 print("\nFiles saved:")
-print("- pca_components.csv: Principal component scores")
+print("- pca_components.csv: Principal component scores with Country and Year")
 print("- pca_loadings.csv: Variable loadings on each component")
