@@ -1,0 +1,296 @@
+import matplotlib.pyplot as plt
+import seaborn as sns
+import pandas as pd
+import numpy as np
+
+### Крок 1. Фільтрація та обробка пропущених значень (Handling Missing Data)
+# 1. Завантаження (тільки потрібні колонки)
+# Q46-Q56 - це часто довіра, Q6-Q9 - сім'я тощо. Вставте свої коди.
+cols_to_keep = (['cntry_AN', 'year', 'in_study', 'A002', 'A165', 'A124_02', 'A124_06',
+                'F118', 'G006', 'E069_06', 'E069_07', 'E069_12', 'E069_17', 'E069_11',
+                'A004', 'E023', 'E025'])
+df = pd.read_csv(r'D:\SC_GRP\git_clone\data\raw\EVS_WVS_Joint_v5.0_filtered.csv',
+                 usecols=cols_to_keep,
+                 sep=';',
+                 encoding='latin-1')
+
+
+# 2. Фільтрація країн (ЄС + Україна)
+# target_countries = ['UA', 'DE', 'PL', 'FR', 'ES'] # Додайте всі коди
+# df = df[df['B_COUNTRY_ALPHA'].isin(target_countries)]
+
+# Фільтруємо за умовою in_study == 1
+df = df[df['in_study'] == 1]
+
+# 3. Обробка "сміттєвих" кодів WVS
+# У WVS негативні значення - це зазвичай missing values
+df[cols_to_keep] = df[cols_to_keep].replace([-1, -2, -3, -4, -5], np.nan)
+
+print(df.shape)
+# 4. Видалення рядків з великою кількістю пропусків
+# Якщо респондент не відповів на половину питань - він нам не потрібен
+df.dropna(thresh=len(cols_to_keep)*0.7, inplace=True)
+print(df.shape)
+
+### Крок 2. Рекодування шкал (Re-scaling & Reverse Coding)
+# Формула: New_Value = (Max + Min) - Old_Value
+
+# 'A002', 'A165', 'A124_02', 'A124_06',
+#                 'F118', 'G006', 'E069_06', 'E069_07', 'E069_12', 'E069_17', 'E069_11',
+#                 'A004', 'E023', 'E025']
+
+# F118 doesn't need reversing
+
+df['A002_Rev'] = 5 - df['A002']
+df['A004_Rev'] = 5 - df['A004']
+df['E069_06_Rev'] = 5 - df['E069_06']
+df['E069_17_Rev'] = 5 - df['E069_17']
+df['E069_11_Rev'] = 5 - df['E069_11']
+df['E069_12_Rev'] = 5 - df['E069_12']
+df['E069_07_Rev'] = 5 - df['E069_07']
+df['E023_Rev'] = 5 - df['E023']
+df['G006_Rev'] = 5 - df['G006']
+
+df['E025_Rev'] = 4 - df['E025']
+
+df['A124_02_Rev'] = 1 - df['A124_02'] + 1
+df['A124_06_Rev'] = 1 - df['A124_06'] + 1
+
+df['A165_Rev'] = 3 - df['A165']
+
+### Check Skewness for every variable
+# 1. Список змінних для перевірки
+vars_to_check = [
+    'A002_Rev', 'A004_Rev', 'E069_06_Rev', 'E069_17_Rev',
+    'E069_11_Rev', 'E069_12_Rev', 'E069_07_Rev', 'E023_Rev',
+    'G006_Rev', 'E025_Rev', 'A124_02_Rev', 'A124_06_Rev',
+    'A165_Rev', 'F118'
+]
+
+# Перевіряємо, які змінні фактично існують у датафреймі, щоб код не впав з помилкою
+existing_vars = [var for var in vars_to_check if var in df.columns]
+missing_vars = [var for var in vars_to_check if var not in df.columns]
+
+if missing_vars:
+    print(f"УВАГА: Наступні змінні не знайдено в df: {missing_vars}")
+
+# 2. Налаштування візуалізації
+# Робимо сітку графіків (наприклад, по 3 в ряд)
+n_cols = 3
+n_rows = (len(existing_vars) + n_cols - 1) // n_cols
+
+plt.figure(figsize=(15, 5 * n_rows))
+plt.subplots_adjust(hspace=0.4, wspace=0.3)
+
+problematic_vars = []
+
+for i, var in enumerate(existing_vars):
+    ax = plt.subplot(n_rows, n_cols, i + 1)
+
+    # Розрахунок Skewness (ігноруючи NaN)
+    skew_val = df[var].skew()
+
+    # Побудова гістограми з лінією KDE (Kernel Density Estimate)
+    sns.histplot(df[var].dropna(), kde=True, ax=ax, color='skyblue', edgecolor='black')
+
+    # Оформлення графіка
+    ax.set_title(f"{var}\nSkewness: {skew_val:.2f}", fontsize=10, fontweight='bold')
+    ax.set_xlabel('Score')
+    ax.set_ylabel('Frequency')
+
+    # 3. Логіка перевірки "зламу моделі"
+    # Якщо модуль skewness > 2 - це сильний перекіс
+    if abs(skew_val) > 2:
+        problematic_vars.append((var, skew_val))
+        # Підсвічуємо фон червоним для наочності
+        ax.set_facecolor('#fff0f0')
+        ax.text(0.95, 0.95, 'HIGH SKEW!', transform=ax.transAxes,
+                color='red', ha='right', va='top', fontweight='bold')
+
+plt.show()
+
+# 4. Підсумковий звіт
+print("-" * 30)
+print("РЕЗУЛЬТАТИ ПЕРЕВІРКИ РОЗПОДІЛУ")
+print("-" * 30)
+if problematic_vars:
+    print("⚠️ ЗНАЙДЕНО ПРОБЛЕМНІ ЗМІННІ (Skewness > 2):")
+    for var, skew in problematic_vars:
+        print(f" -> {var}: {skew:.2f}")
+    print("\nРекомендація: Розгляньте можливість виключення цих змінних або їх логарифмування.")
+else:
+    print("✅ Всі змінні мають допустимий рівень асиметрії (abs(skew) <= 2).")
+
+### STANDARDIZATION OF VAR SCALES
+
+# 1. Список змінних
+vars_to_scale = [
+    'A002_Rev', 'A004_Rev', 'E069_06_Rev', 'E069_17_Rev',
+    'E069_11_Rev', 'E069_12_Rev', 'E069_07_Rev', 'E023_Rev',
+    'G006_Rev', 'E025_Rev', 'A124_02_Rev', 'A124_06_Rev',
+    'A165_Rev', 'F118'
+]
+
+# Перевірка наявності змінних
+existing_vars = [v for v in vars_to_scale if v in df.columns]
+if len(existing_vars) != len(vars_to_scale):
+    print(f"⚠️ Увага: Не знайдено змінні: {set(vars_to_scale) - set(existing_vars)}")
+
+# 2. Налаштування шкал (ВАЖЛИВО: Перевірте по Codebook WVS)
+# Тут ви маєте вказати теоретичний мінімум і максимум для кожного типу
+scale_settings = {
+    # Група 2-бальних шкал (наприклад, 1=min, 2=max)
+    'scale_2': [
+        'A124_02_Rev', 'A124_06_Rev', 'A165_Rev'
+    ],
+
+    # Група 3-бальних шкал (наприклад, 1=min, 3=max)
+    'scale_3': [
+        'E025_Rev'
+    ],
+
+    # Група 4-бальних шкал (наприклад, 1=min, 4=max)
+    'scale_4': [
+        'A002_Rev', 'A004_Rev', 'E069_06_Rev', 'E069_17_Rev', 'E069_11_Rev',
+        'E069_12_Rev', 'E069_07_Rev', 'E023_Rev', 'G006_Rev'
+    ],
+
+    # Група 10-бальних шкал
+    'scale_10': [
+        'F118'
+    ]
+}
+
+
+# 3. Функція нормалізації
+def min_max_scale(series, theo_min, theo_max):
+    return (series - theo_min) / (theo_max - theo_min)
+
+
+# 4. Процес стандартизації
+# Створюємо нові колонки з суфіксом "_std" щоб не перезаписати оригінали
+for var in existing_vars:
+    new_col_name = var + '_std'
+
+    # Визначаємо межі
+    if var in scale_settings['scale_2']:
+        t_min, t_max = 1, 2
+    elif var in scale_settings['scale_3']:
+        t_min, t_max = 1, 3
+    elif var in scale_settings['scale_4']:
+        t_min, t_max = 1, 4
+    elif var in scale_settings['scale_10']:
+        t_min, t_max = 1, 10
+    else:
+        # Fallback: Якщо змінна не описана в налаштуваннях - беремо з даних (не рекомендовано)
+        t_min = df[var].min()
+        t_max = df[var].max()
+        print(f"ℹ️ Для {var} використано межі з даних: [{t_min}, {t_max}]")
+
+    # Розрахунок
+    df[new_col_name] = min_max_scale(df[var], t_min, t_max)
+
+# 5. Перевірка результату
+print("Стандартизація завершена. Приклад даних:")
+cols_std = [v + '_std' for v in existing_vars]
+print(df[cols_std].describe().loc[['min', 'max', 'mean']])
+
+# Перевірка на вихід за межі (якщо в даних було сміття типу 5 у 4-бальній шкалі)
+if (df[cols_std].max() > 1.00000001).any():
+    print("\n⚠️ УВАГА: Деякі значення > 1. Перевірте очистку даних!")
+
+### Крок 5. Створення групуючої змінної
+
+# АБО, якщо важливий рік (якщо в одній країні було опитування в різні роки)
+df['group_year'] = df['cntry_AN'] + '_' + df['year'].astype(str)
+
+# Перевірте, чи достатньо людей в кожній групі
+print(df['group_year'].value_counts())
+# УВАГА: Якщо в групі менше 200 людей, MGCFA може не зійтися (non-convergence).
+
+### CORRELATION MATRIX CHECK
+
+# 1. Список ваших змінних (базові назви)
+base_vars = [
+    'A002_Rev', 'A004_Rev', 'E069_06_Rev', 'E069_17_Rev',
+    'E069_11_Rev', 'E069_12_Rev', 'E069_07_Rev', 'E023_Rev',
+    'G006_Rev', 'E025_Rev', 'A124_02_Rev', 'A124_06_Rev',
+    'A165_Rev', 'F118'
+]
+
+# Додаємо суфікс _std, оскільки ми працюємо зі стандартизованими даними
+cols_std = [var + '_std' for var in base_vars]
+
+# Перевірка наявності колонок у df
+missing_cols = [c for c in cols_std if c not in df.columns]
+if missing_cols:
+    print(f"⚠️ ПОМИЛКА: Наступні колонки не знайдено в df: {missing_cols}")
+    # Щоб код не впав, залишимо тільки ті, що є
+    cols_std = [c for c in cols_std if c in df.columns]
+
+# 2. Розрахунок кореляційної матриці
+corr_matrix = df[cols_std].corr()
+
+# 3. Візуалізація (Heatmap)
+plt.figure(figsize=(14, 12))
+
+# Створюємо маску, щоб приховати верхній трикутник (дублювання інформації)
+mask = np.triu(np.ones_like(corr_matrix, dtype=bool))
+
+# Малюємо теплову карту
+heatmap = sns.heatmap(
+    corr_matrix,
+    mask=mask,
+    annot=True,  # Показувати цифри
+    fmt=".2f",  # Формат цифр (2 знаки після коми)
+    cmap='coolwarm',  # Кольорова гама (синій-червоний)
+    vmin=-1, vmax=1,  # Межі легенди
+    center=0,
+    square=True,
+    linewidths=.5,
+    cbar_kws={"shrink": .5}
+)
+
+plt.title('Кореляційна матриця індикаторів згуртованості', fontsize=16)
+plt.xticks(rotation=45, ha='right')
+plt.yticks(rotation=0)
+plt.tight_layout()
+plt.show()
+
+# 4. Пошук та підсвітка змінних з кореляцією > 0.9 (Мультиколінеарність)
+print("\n" + "=" * 50)
+print("🔍 АНАЛІЗ МУЛЬТИКОЛІНЕАРНОСТІ (Threshold > 0.9)")
+print("=" * 50)
+
+high_corr_pairs = []
+
+# Проходимо по матриці (тільки нижній трикутник, щоб не дублювати пари)
+# Використовуємо .columns для індексації
+for i in range(len(corr_matrix.columns)):
+    for j in range(i):
+        # Отримуємо значення кореляції
+        val = corr_matrix.iloc[i, j]
+        col_name_i = corr_matrix.columns[i]
+        col_name_j = corr_matrix.columns[j]
+
+        # Перевіряємо поріг (беремо модуль, бо -0.95 теж проблема)
+        if abs(val) >= 0.90:
+            high_corr_pairs.append((col_name_i, col_name_j, val))
+
+if high_corr_pairs:
+    print(f"⚠️ УВАГА! Знайдено {len(high_corr_pairs)} пар із критично високою кореляцією:")
+    for v1, v2, r in high_corr_pairs:
+        print(f"  🔴 {v1} <--> {v2} | r = {r:.3f}")
+    print("\nРЕКОМЕНДАЦІЯ: Ці змінні дублюють одна одну.")
+    print("Для MGCFA/SEM одну змінну з кожної пари потрібно ВИДАЛИТИ,")
+    print("інакше модель не зійдеться (singular matrix error).")
+else:
+    print("✅ Критичної мультиколінеарності не виявлено. Всі r < 0.9.")
+
+### SAVE THE RESULTS
+
+df_final = df[['group_year', 'A002_Rev_std', 'A004_Rev_std', 'E069_06_Rev_std', 'E069_17_Rev_std',
+    'E069_11_Rev_std', 'E069_12_Rev_std', 'E069_07_Rev_std', 'E023_Rev_std',
+    'G006_Rev_std', 'E025_Rev_std', 'A124_02_Rev_std', 'A124_06_Rev_std',
+    'A165_Rev_std', 'F118_std']]
+df_final.to_csv("data/analysis/EVS_WVS_Cleaned_For_MGCFA.csv", index=False)
