@@ -6,8 +6,11 @@ import numpy as np
 ### Крок 1. Фільтрація та обробка пропущених значень (Handling Missing Data)
 # 1. Завантаження (тільки потрібні колонки)
 # Q46-Q56 - це часто довіра, Q6-Q9 - сім'я тощо. Вставте свої коди.
-cols_to_keep = (['cntry_AN', 'year', 'in_study', 'A002', 'A165', 'A124_02', 'A124_06',
-                'F118', 'G006', 'E069_06', 'E069_07', 'E069_12', 'E069_17', 'E069_11',
+cols_to_keep = (['cntry_AN', 'year', 'in_study', 'A001', 'A002',
+                 'A041', 'A066', 'A067', 'A071', 'A072', 'A074', 'A079', 'A080_01', 'C039', 'E069_07',
+                 'E069_11', 'E265_05', 'E265_06', 'F115', 'F116', 'F117', 'G007_34_B',
+                 'A165', 'A124_02', 'A124_06',
+                'F118', 'G006', 'E069_06', 'E069_12', 'E069_17',
                 'A004', 'E023', 'E025'])
 df = pd.read_csv(r'D:\SC_GRP\git_clone\data\raw\EVS_WVS_Joint_v5.0_filtered.csv',
                  usecols=cols_to_keep,
@@ -35,12 +38,23 @@ print(df.shape)
 ### Крок 2. Рекодування шкал (Re-scaling & Reverse Coding)
 # Формула: New_Value = (Max + Min) - Old_Value
 
-# 'A002', 'A165', 'A124_02', 'A124_06',
+# 'A002',
+#                  'A041', 'A066', 'A067', 'A071', 'A072', 'A074', 'A079', 'A080_01', 'C039',
+#                  'E265_05', 'E265_06', 'F115', 'F116', 'F117', 'G007_34_B',
+#                  'A165', 'A124_02', 'A124_06',
 #                 'F118', 'G006', 'E069_06', 'E069_07', 'E069_12', 'E069_17', 'E069_11',
-#                 'A004', 'E023', 'E025']
+#                 'A004', 'E023', 'E025'
 
-# F118 doesn't need reversing
+#  F118 doesn't need reversing
 
+df['F115_Rev'] = 11 - df['F115']
+df['F116_Rev'] = 11 - df['F116']
+df['F117_Rev'] = 11 - df['F117']
+df['F118_Rev'] = 11 - df['F118']
+
+df['C039_Rev'] = 6 - df['C039']
+
+df['A001_Rev'] = 5 - df['A001']
 df['A002_Rev'] = 5 - df['A002']
 df['A004_Rev'] = 5 - df['A004']
 df['E069_06_Rev'] = 5 - df['E069_06']
@@ -50,21 +64,45 @@ df['E069_12_Rev'] = 5 - df['E069_12']
 df['E069_07_Rev'] = 5 - df['E069_07']
 df['E023_Rev'] = 5 - df['E023']
 df['G006_Rev'] = 5 - df['G006']
+df['E265_05_Rev'] = 5 - df['E265_05']
+df['E265_06_Rev'] = 5 - df['E265_06']
+df['G007_34_B_Rev'] = 5 - df['G007_34_B']
 
 df['E025_Rev'] = 4 - df['E025']
 
-df['A124_02_Rev'] = 1 - df['A124_02'] + 1
-df['A124_06_Rev'] = 1 - df['A124_06'] + 1
+df['A124_02_Rev'] = 1 - df['A124_02']
+df['A124_06_Rev'] = 1 - df['A124_06']
 
-df['A165_Rev'] = 3 - df['A165']
+# 'A066', 'A067', 'A071', 'A072', 'A074', 'A079', 'A080_01'
+df['A041_Rev'] = 1 - df['A041']
+df['A066_Rev'] = 1 - df['A066']
+df['A067_Rev'] = 1 - df['A067']
+df['A071_Rev'] = 1 - df['A071']
+df['A072_Rev'] = 1 - df['A072']
+df['A074_Rev'] = 1 - df['A074']
+df['A079_Rev'] = 1 - df['A079']
+df['A080_01_Rev'] = 1 - df['A080_01']
+
+df['A165_Rev'] = 3 - df['A165'] - 1
+
+# Створюємо індекс активності (сума всіх членств)
+membership_cols_rev = ['A066_Rev', 'A067_Rev', 'A071_Rev', 'A072_Rev', 'A074_Rev', 'A079_Rev', 'A080_01_Rev']
+membership_cols = ['A066', 'A067', 'A071', 'A072', 'A074', 'A079', 'A080_01']
+# Перед сумуванням переконайтесь, що там 0 і 1 (де 1 - це активність!)
+# Якщо зараз 1 і 2, де 1 - активність, то замініть 2 на 0.
+
+# Приклад створення індексу:
+df['Civic_Membership_Index_Rev'] = df[membership_cols_rev].sum(axis=1)
+df['Civic_Membership_Index'] = df[membership_cols].sum(axis=1)
 
 ### Check Skewness for every variable
 # 1. Список змінних для перевірки
 vars_to_check = [
-    'A002_Rev', 'A004_Rev', 'E069_06_Rev', 'E069_17_Rev',
-    'E069_11_Rev', 'E069_12_Rev', 'E069_07_Rev', 'E023_Rev',
-    'G006_Rev', 'E025_Rev', 'A124_02_Rev', 'A124_06_Rev',
-    'A165_Rev', 'F118'
+    'A001_Rev', 'A002_Rev', 'A004_Rev', 'E069_06_Rev', 'E069_07_Rev',
+    'E069_11_Rev', 'E069_12_Rev', 'E069_17_Rev', 'E023_Rev', 'C039_Rev',
+    'G006_Rev', 'E025_Rev', 'E265_05_Rev', 'E265_06_Rev', 'A124_02_Rev', 'A124_06_Rev', 'G007_34_B_Rev',
+    'A041_Rev', 'Civic_Membership_Index', 'Civic_Membership_Index_Rev',
+    'A165_Rev', 'F115_Rev', 'F116_Rev', 'F117_Rev', 'F118_Rev'
 ]
 
 # Перевіряємо, які змінні фактично існують у датафреймі, щоб код не впав з помилкою
@@ -125,10 +163,11 @@ else:
 
 # 1. Список змінних
 vars_to_scale = [
-    'A002_Rev', 'A004_Rev', 'E069_06_Rev', 'E069_17_Rev',
-    'E069_11_Rev', 'E069_12_Rev', 'E069_07_Rev', 'E023_Rev',
-    'G006_Rev', 'E025_Rev', 'A124_02_Rev', 'A124_06_Rev',
-    'A165_Rev', 'F118'
+    'A001_Rev', 'A002_Rev', 'A004_Rev', 'E069_06_Rev', 'E069_07_Rev',
+    'E069_11_Rev', 'E069_12_Rev', 'E069_17_Rev', 'E023_Rev', 'C039_Rev',
+    'G006_Rev', 'E025_Rev', 'E265_05_Rev', 'E265_06_Rev', 'A124_02_Rev', 'A124_06_Rev', 'G007_34_B_Rev',
+    'A041_Rev', 'Civic_Membership_Index', 'Civic_Membership_Index_Rev',
+    'A165_Rev', 'F115_Rev', 'F116_Rev', 'F117_Rev', 'F118_Rev'
 ]
 
 # Перевірка наявності змінних
@@ -139,9 +178,9 @@ if len(existing_vars) != len(vars_to_scale):
 # 2. Налаштування шкал (ВАЖЛИВО: Перевірте по Codebook WVS)
 # Тут ви маєте вказати теоретичний мінімум і максимум для кожного типу
 scale_settings = {
-    # Група 2-бальних шкал (наприклад, 1=min, 2=max)
+    # Група 2-бальних шкал (наприклад, 0=min, 1=max)
     'scale_2': [
-        'A124_02_Rev', 'A124_06_Rev', 'A165_Rev'
+        'A124_02_Rev', 'A124_06_Rev', 'A165_Rev', 'A041_Rev'
     ],
 
     # Група 3-бальних шкал (наприклад, 1=min, 3=max)
@@ -151,16 +190,26 @@ scale_settings = {
 
     # Група 4-бальних шкал (наприклад, 1=min, 4=max)
     'scale_4': [
-        'A002_Rev', 'A004_Rev', 'E069_06_Rev', 'E069_17_Rev', 'E069_11_Rev',
-        'E069_12_Rev', 'E069_07_Rev', 'E023_Rev', 'G006_Rev'
+        'A001_Rev', 'A002_Rev', 'A004_Rev', 'E069_06_Rev', 'E069_17_Rev', 'E069_11_Rev',
+        'E069_12_Rev', 'E069_07_Rev', 'E023_Rev', 'G006_Rev',
+        'E265_05_Rev', 'E265_06_Rev', 'G007_34_B_Rev'
+    ],
+
+    # Група 5-бальних шкал
+    'scale_5': [
+        'C039_Rev'
+    ],
+
+    # Група 7-бальних шкал
+    'scale_7': [
+        'Civic_Membership_Index', 'Civic_Membership_Index_Rev'
     ],
 
     # Група 10-бальних шкал
     'scale_10': [
-        'F118'
+        'F115_Rev', 'F116_Rev', 'F117_Rev', 'F118_Rev'
     ]
 }
-
 
 # 3. Функція нормалізації
 def min_max_scale(series, theo_min, theo_max):
@@ -174,11 +223,15 @@ for var in existing_vars:
 
     # Визначаємо межі
     if var in scale_settings['scale_2']:
-        t_min, t_max = 1, 2
+        t_min, t_max = 0, 1
     elif var in scale_settings['scale_3']:
         t_min, t_max = 1, 3
     elif var in scale_settings['scale_4']:
         t_min, t_max = 1, 4
+    elif var in scale_settings['scale_5']:
+        t_min, t_max = 1, 5
+    elif var in scale_settings['scale_7']:
+        t_min, t_max = 0, 7
     elif var in scale_settings['scale_10']:
         t_min, t_max = 1, 10
     else:
@@ -212,10 +265,11 @@ print(df['group_year'].value_counts())
 
 # 1. Список ваших змінних (базові назви)
 base_vars = [
-    'A002_Rev', 'A004_Rev', 'E069_06_Rev', 'E069_17_Rev',
-    'E069_11_Rev', 'E069_12_Rev', 'E069_07_Rev', 'E023_Rev',
-    'G006_Rev', 'E025_Rev', 'A124_02_Rev', 'A124_06_Rev',
-    'A165_Rev', 'F118'
+    'A001_Rev', 'A002_Rev', 'A004_Rev', 'E069_06_Rev', 'E069_07_Rev',
+    'E069_11_Rev', 'E069_12_Rev', 'E069_17_Rev', 'E023_Rev', 'C039_Rev',
+    'G006_Rev', 'E025_Rev', 'E265_05_Rev', 'E265_06_Rev', 'A124_02_Rev', 'A124_06_Rev', 'G007_34_B_Rev',
+    'A041_Rev', 'Civic_Membership_Index', 'Civic_Membership_Index_Rev',
+    'A165_Rev', 'F115_Rev', 'F116_Rev', 'F117_Rev', 'F118_Rev'
 ]
 
 # Додаємо суфікс _std, оскільки ми працюємо зі стандартизованими даними
@@ -289,8 +343,9 @@ else:
 
 ### SAVE THE RESULTS
 
-df_final = df[['group_year', 'A002_Rev_std', 'A004_Rev_std', 'E069_06_Rev_std', 'E069_17_Rev_std',
-    'E069_11_Rev_std', 'E069_12_Rev_std', 'E069_07_Rev_std', 'E023_Rev_std',
-    'G006_Rev_std', 'E025_Rev_std', 'A124_02_Rev_std', 'A124_06_Rev_std',
-    'A165_Rev_std', 'F118_std']]
+df_final = df[['cntry_AN', 'year', 'group_year', 'A001_Rev_std', 'A002_Rev_std', 'A004_Rev_std', 'E069_06_Rev_std', 'E069_07_Rev_std',
+    'E069_11_Rev_std', 'E069_12_Rev_std', 'E069_17_Rev_std', 'E023_Rev_std', 'C039_Rev_std',
+    'G006_Rev_std', 'E025_Rev_std', 'E265_05_Rev_std', 'E265_06_Rev_std', 'A124_02_Rev_std', 'A124_06_Rev_std', 'G007_34_B_Rev_std',
+    'A041_Rev_std', 'Civic_Membership_Index_std', 'Civic_Membership_Index_Rev_std',
+    'A165_Rev_std', 'F115_Rev_std', 'F116_Rev_std', 'F117_Rev_std', 'F118_Rev_std']]
 df_final.to_csv("data/analysis/EVS_WVS_Cleaned_For_MGCFA.csv", index=False)
