@@ -1,6 +1,7 @@
 from semopy import Model, Optimizer, calc_stats
 import pandas as pd
 import numpy as np
+from sklearn.preprocessing import MinMaxScaler
 
 df=pd.read_csv(r'D:\SC_GRP\git_clone\data/analysis/EVS_WVS_Cleaned_For_MGCFA.csv')
 
@@ -285,3 +286,98 @@ for country in target_countries:
         print(f"{country:<10} {'Error':<10} {str(e)[:20]}")
 
 print("-" * 45)
+
+print("\n" + "=" * 60)
+print("--- КРОК 5: РОЗРАХУНОК, НОРМАЛІЗАЦІЯ ТА ЕКСПОРТ (FINAL) ---")
+print("=" * 60)
+
+# 1. Налаштування
+all_countries = df['cntry_AN'].unique()
+excluded_countries = ['GR', 'LT']
+export_countries = [c for c in all_countries if c not in excluded_countries]
+all_scores_list = []
+
+# Цільові фактори
+my_factors = ['Connectedness', 'Participation', 'Civic', 'Bridging']
+
+print(f"Розрахунок для {len(export_countries)} країн...")
+
+# 2. Цикл розрахунку (Raw Scores)
+for country in export_countries:
+    sub_df = df[df['cntry_AN'] == country].copy()
+    if len(sub_df) < 200: continue
+
+    try:
+        model = Model(model_desc)
+        model.fit(sub_df)
+
+        # Отримуємо "сирі" (центровані) фактори
+        latents = model.predict_factors(sub_df)
+
+        # Фільтруємо та додаємо метадані
+        existing_factors = [c for c in my_factors if c in latents.columns]
+        latents = latents[existing_factors]
+        latents['Country'] = country
+
+        if 'year' in sub_df.columns:
+            latents['Year'] = sub_df['year'].values
+        elif 'A_YEAR' in sub_df.columns:
+            latents['Year'] = sub_df['A_YEAR'].values
+        else:
+            latents['Year'] = 0
+
+        all_scores_list.append(latents)
+        print(f"✅ {country}: Raw scores calc (N={len(latents)})")
+
+    except Exception as e:
+        print(f"❌ {country}: Помилка - {e}")
+
+# 3. Обробка, НОРМАЛІЗАЦІЯ та Експорт
+if all_scores_list:
+    # Об'єднуємо всі "сирі" дані
+    final_scores_df = pd.concat(all_scores_list, ignore_index=True)
+
+    print("\n--- НОРМАЛІЗАЦІЯ ДАНИХ (0-1) ---")
+    # Нормалізуємо фактори, щоб вони були від 0 до 1 (для всієї вибірки разом!)
+    # Це важливо: ми порівнюємо країни між собою, тому Min і Max беремо глобальні.
+
+    factors_present = [f for f in my_factors if f in final_scores_df.columns]
+
+    if factors_present:
+        scaler = MinMaxScaler(feature_range=(0, 1))  # Робимо шкалу від 0 до 1
+
+        # Створюємо нові колонки з суфіксом _norm
+        # Але краще перезаписати основні, щоб не плутатись в агрегації
+        scaled_data = scaler.fit_transform(final_scores_df[factors_present])
+        final_scores_df[factors_present] = scaled_data
+
+        print("✅ Дані успішно переведені в шкалу [0, 1].")
+        print(
+            f"Приклад: Min={final_scores_df[factors_present].min().values}, Max={final_scores_df[factors_present].max().values}")
+
+        # --- Експорт Мікро-даних ---
+        path_ind = r'D:\SC_GRP\git_clone\data\analysis\Social_Cohesion_Individual_Scores_Normalized.csv'
+        final_scores_df.to_csv(path_ind, index=False)
+        print(f"\n💾 [Індивідуальний рівень] збережено: {path_ind}")
+
+        # --- Агрегація на рівень країн ---
+        print("\nАгрегація...")
+        # Тепер середнє (mean) буде десь між 0 і 1 (наприклад, 0.45), що зручно для економіки
+        agg_df = final_scores_df.groupby(['Country', 'Year'])[factors_present].agg(['mean', 'std'])
+
+        agg_df.columns = ['_'.join(col).strip() for col in agg_df.columns.values]
+        agg_df.reset_index(inplace=True)
+        rename_map = {f'{f}_mean': f for f in factors_present}
+        agg_df.rename(columns=rename_map, inplace=True)
+
+        path_agg = r'D:\SC_GRP\git_clone\data\analysis\Social_Cohesion_Country_Level.csv'
+        agg_df.to_csv(path_agg, index=False)
+
+        print(f"💾 [Рівень країн] збережено: {path_agg}")
+        print("\nПриклад готових даних (рівень країн):")
+        print(agg_df.head().to_string())
+
+    else:
+        print("⚠️ Фактори відсутні.")
+else:
+    print("⚠️ Дані не розраховано.")
