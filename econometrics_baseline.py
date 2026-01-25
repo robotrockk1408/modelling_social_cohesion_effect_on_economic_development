@@ -177,3 +177,112 @@ print(f"Model 4 R2 (+ Polarization):  {model_4.rsquared:.3f}")
 delta = model_3.rsquared - model_2.rsquared
 print(f"\n🔥 ПРИРІСТ ПОЯСНЮВАЛЬНОЇ СИЛИ: +{delta*100:.1f}%")
 print("Це той відсоток ВВП, який створюється завдяки активності громадян!")
+
+print("\n" + "=" * 60)
+print("--- ЕТАП: ПОРІВНЯННЯ ВСІХ ФАКТОРІВ (HORSE RACE) ---")
+print("=" * 60)
+
+# 1. Завантаження даних
+try:
+    df = pd.read_csv(r'D:\SC_GRP\git_clone\data\analysis\Master_Dataset_Hybrid.csv')
+
+    # Вибираємо рік для аналізу (наприклад, 2019, до ковіду)
+    target_year = 2019
+
+    # Формуємо робочий датасет
+    cols = ['Country', f'GDP_PPP_{target_year}', f'Capital_Form_{target_year}', f'Labor_Part_{target_year}']
+
+    # Список факторів для перевірки
+    # Додаємо звичайні (Mean) і поляризацію (Std), якщо вони є
+    factors_to_test = ['Participation', 'Connectedness', 'Civic', 'Bridging']
+
+    # Перевіряємо, які колонки реально існують у файлі
+    available_factors = [f for f in factors_to_test if f in df.columns]
+
+    # Додаємо _std версії, якщо вони є (подивіться точні назви у вашому файлі, іноді це _std, іноді _SD)
+    # Припустимо, що вони називаються 'Participation_std' тощо. Якщо ні - код просто пропустить.
+    factors_std = [f"{f}_std" for f in factors_to_test]
+    available_factors += [f for f in factors_std if f in df.columns]
+
+    print(f"Будемо тестувати фактори: {available_factors}")
+
+except FileNotFoundError:
+    print("❌ Спочатку створіть Master_Dataset_Final.csv")
+    exit()
+
+# 2. Підготовка даних
+reg_data = []
+for idx, row in df.iterrows():
+    try:
+        y_val = row[f'GDP_PPP_{target_year}']
+        k_val = row[f'Capital_Form_{target_year}']
+        l_val = row[f'Labor_Part_{target_year}']
+
+        if pd.isna(y_val) or pd.isna(k_val) or pd.isna(l_val): continue
+
+        item = {
+            'ln_Y': np.log(y_val),
+            'ln_K': np.log(k_val),
+            'ln_L': np.log(l_val)
+        }
+
+        # Додаємо фактори
+        for fac in available_factors:
+            item[fac] = row[fac]
+
+        reg_data.append(item)
+    except:
+        continue
+
+df_race = pd.DataFrame(reg_data)
+print(f"N = {len(df_race)}")
+
+# 3. Цикл моделювання
+results = []
+
+# Спочатку Базова модель (без соціології)
+base_mod = smf.ols('ln_Y ~ ln_K + ln_L', data=df_race).fit()
+base_r2 = base_mod.rsquared_adj
+print(f"Base Model Adj. R2: {base_r2:.3f}")
+
+for fac in available_factors:
+    # Формула: Y ~ K + L + Factor
+    formula = f'ln_Y ~ ln_K + ln_L + {fac}'
+
+    try:
+        model = smf.ols(formula, data=df_race).fit()
+
+        # Збираємо метрики
+        r2_adj = model.rsquared_adj
+        coef = model.params[fac]
+        p_val = model.pvalues[fac]
+
+        # Приріст якості
+        delta_r2 = r2_adj - base_r2
+
+        results.append({
+            'Factor': fac,
+            'Coef': coef,
+            'P-value': p_val,
+            'Adj_R2': r2_adj,
+            'Delta_R2': delta_r2,
+            'Significant': '✅' if p_val < 0.05 else ('⚠️' if p_val < 0.1 else '❌')
+        })
+    except Exception as e:
+        print(f"Error modeling {fac}: {e}")
+
+# 4. Вивід результатів
+results_df = pd.DataFrame(results).sort_values(by='Adj_R2', ascending=False)
+
+print("\n" + "=" * 60)
+print("🏆 РЕЗУЛЬТАТИ ЗМАГАННЯ ФАКТОРІВ (HORSE RACE RESULTS) 🏆")
+print("=" * 60)
+print(results_df[['Factor', 'Significant', 'Coef', 'P-value', 'Adj_R2', 'Delta_R2']].to_string(index=False))
+
+print("\n--- ВИСНОВКИ ---")
+best_factor = results_df.iloc[0]
+print(f"1. Найсильніший фактор: {best_factor['Factor']} (R2 = {best_factor['Adj_R2']:.3f})")
+if results_df['Significant'].str.contains('✅').any():
+    print("2. Є статистично значущі соціальні драйвери.")
+else:
+    print("2. Жоден фактор не показав високої значущості окремо.")
