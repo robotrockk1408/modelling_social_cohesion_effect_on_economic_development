@@ -12,7 +12,7 @@ df=pd.read_csv(r'D:\SC_GRP\git_clone\data/analysis/EVS_WVS_Cleaned_For_MGCFA.csv
 model_desc_old = """
 
     # 1. Вертикальна Зв'язанність (Connectedness) = Linking
-    Connectedness =~ G006_Rev_std + E069_06_Rev_std + E069_07_Rev_std + E069_11_Rev_std + E069_12_Rev_std + E069_17_Rev_std + E265_05_Rev_std
+    Linking =~ G006_Rev_std + E069_06_Rev_std + E069_07_Rev_std + E069_11_Rev_std + E069_12_Rev_std + E069_17_Rev_std + E265_05_Rev_std
     
     # 2. Громадянська активність (Participation)
     # Participation =~ A004_Rev_std + E023_Rev_std + E025_Rev_std + Civic_Membership_Index_std
@@ -34,7 +34,7 @@ model_desc_old = """
 model_desc = """
 
     # 1. Вертикальна Зв'язанність (Connectedness) = Linking
-    Connectedness =~ E069_06_Rev_std + E069_07_Rev_std + E069_11_Rev_std + E069_12_Rev_std + E069_17_Rev_std
+    Linking =~ E069_06_Rev_std + E069_07_Rev_std + E069_11_Rev_std + E069_12_Rev_std + E069_17_Rev_std
 
     # 2. Громадянська активність (Participation)
     Participation =~ E025_Rev_std + Civic_Membership_Index_std
@@ -44,7 +44,7 @@ model_desc = """
      # + F118_Rev_std
 
     # 4. Bonding
-    # Bonding =~ A001_Rev_std + A002_Rev_std
+     Bonding =~ A001_Rev_std + A002_Rev_std
 
     # 5. Bridging
     Bridging =~ A165_Rev_std + G007_34_B_Rev_std
@@ -309,7 +309,7 @@ print("✅ Глобальна модель навчена.")
 
 # 3. Розрахунок факторів (Predict)
 # Тепер ми використовуємо цю одну модель для всіх
-my_factors = ['Connectedness', 'Participation', 'Civic', 'Bridging']
+my_factors = ['Linking', 'Participation', 'Civic', 'Bridging']
 
 print("Розрахунок латентних змінних...")
 try:
@@ -370,7 +370,7 @@ if not latents.empty:
 
     # ВИВІД ДЛЯ ПЕРЕВІРКИ
     print("\n--- ПЕРЕВІРКА РЕЗУЛЬТАТУ (Мають бути різні середні!) ---")
-    print(agg_df[['Country', 'Year', 'Connectedness', 'Civic']].head(10).to_string())
+    print(agg_df[['Country', 'Year', 'Linking', 'Civic']].head(10).to_string())
 
     # Перевірка розкиду середніх
     print("\nСтатистика по середніх значеннях країн (Min/Max мають відрізнятись):")

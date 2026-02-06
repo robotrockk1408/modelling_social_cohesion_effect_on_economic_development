@@ -1,0 +1,31 @@
+// Original_Model
+digraph Original_Model {
+	rankdir=LR
+	splines=false
+	node [fillcolor=white fontname="Times-Roman" shape=box style=filled]
+	Social_Relations [label=Social_Relations fillcolor="#E6F3FF" fontsize=12 shape=ellipse]
+	G007_18 [label=<G007_18<BR/><FONT POINT-SIZE="10">Trust:
+Neighborhood</FONT>>]
+	Social_Relations -> G007_18
+	G007_35 [label=<G007_35<BR/><FONT POINT-SIZE="10">Trust:
+People of
+another religion</FONT>>]
+	Social_Relations -> G007_35
+	Connectedness [label=Connectedness fillcolor="#E6F3FF" fontsize=12 shape=ellipse]
+	E025 [label=<E025<BR/><FONT POINT-SIZE="10">Signing
+Petition</FONT>>]
+	Connectedness -> E025
+	E026 [label=<E026<BR/><FONT POINT-SIZE="10">Joining
+Boycotts</FONT>>]
+	Connectedness -> E026
+	Focus_Common_Good [label=Focus_Common_Good fillcolor="#E6F3FF" fontsize=12 shape=ellipse]
+	F118 [label=<F118<BR/><FONT POINT-SIZE="10">Justifiable:
+Cheating Tax</FONT>>]
+	Focus_Common_Good -> F118
+	E069_11 [label=<E069_11<BR/><FONT POINT-SIZE="10">Trust:
+Parliament</FONT>>]
+	Focus_Common_Good -> E069_11
+	subgraph cluster_factors {
+		style=invis
+	}
+}

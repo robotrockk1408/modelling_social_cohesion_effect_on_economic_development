@@ -35,6 +35,24 @@ print(df.shape)
 df.dropna(thresh=len(cols_to_keep)*0.7, inplace=True)
 print(df.shape)
 
+# 5. Виведення таблиці кількості респондентів
+print("\n--- Розподіл респондентів за країнами та роками ---")
+
+# Створення зведеної таблиці (країни x роки)
+# margins=True додасть рядок і стовпець "All" з підсумками
+respondents_table = pd.crosstab(df['cntry_AN'], df['year'], margins=True, margins_name='Total')
+
+# Вивід таблиці в консоль
+print(respondents_table)
+
+# # Опціонально: візуалізація за допомогою heatmap для швидкої оцінки наповненості
+# plt.figure(figsize=(12, 8))
+# sns.heatmap(respondents_table.iloc[:-1, :-1], annot=True, fmt='d', cmap='YlGnBu')
+# plt.title('Кількість респондентів за країною та роком')
+# plt.xlabel('Рік')
+# plt.ylabel('Країна')
+# plt.show()
+#
 ### Крок 2. Рекодування шкал (Re-scaling & Reverse Coding)
 # Формула: New_Value = (Max + Min) - Old_Value
 
@@ -100,8 +118,9 @@ df['Civic_Membership_Index'] = df[membership_cols].sum(axis=1)
 vars_to_check = [
     'A001_Rev', 'A002_Rev', 'A004_Rev', 'E069_06_Rev', 'E069_07_Rev',
     'E069_11_Rev', 'E069_12_Rev', 'E069_17_Rev', 'E023_Rev', 'C039_Rev',
-    'G006_Rev', 'E025_Rev', 'E265_05_Rev', 'E265_06_Rev', 'A124_02_Rev', 'A124_06_Rev', 'G007_34_B_Rev',
-    'A041_Rev', 'Civic_Membership_Index', 'Civic_Membership_Index_Rev',
+    'G006_Rev', 'E025_Rev', 'E265_05_Rev', 'E265_06_Rev', 'A124_02_Rev', 'A124_06_Rev', 'G007_34_B_Rev', 'A041_Rev',
+    'A066', 'A067', 'A071', 'A072', 'A074', 'A079', 'A080_01',
+    'Civic_Membership_Index',
     'A165_Rev', 'F115_Rev', 'F116_Rev', 'F117_Rev', 'F118_Rev'
 ]
 
@@ -158,6 +177,51 @@ if problematic_vars:
     print("\nРекомендація: Розгляньте можливість виключення цих змінних або їх логарифмування.")
 else:
     print("✅ Всі змінні мають допустимий рівень асиметрії (abs(skew) <= 2).")
+
+### CREATING DESCRIPTIVE STATS TABLE
+print("\n" + "="*60)
+print("--- ГЕНЕРАЦІЯ ТАБЛИЦІ ОПИСОВИХ СТАТИСТИК ---")
+print("="*60)
+
+# Розраховуємо статистики для вибраних змінних
+# describe() дає count, mean, std, min, max...
+desc_stats = df[existing_vars].describe().T
+
+# Додаємо Skewness та Kurtosis
+desc_stats['Skewness'] = df[existing_vars].skew()
+desc_stats['Kurtosis'] = df[existing_vars].kurtosis()
+
+# Вибираємо та перейменовуємо потрібні колонки для Таблиці 2.2
+final_table = desc_stats[['mean', 'std', 'Skewness', 'Kurtosis']].copy()
+final_table.columns = ['Mean', 'SD', 'Skewness', 'Kurtosis']
+
+# Округлюємо до 3 знаків після коми (стандарт APA)
+final_table = final_table.round(3)
+
+# Сортуємо за алфавітом або залишаємо як є (за бажанням)
+# final_table.sort_index(inplace=True)
+
+print(f"\nТаблиця 2.2. Описові статистики індикаторів (N = {len(df)})")
+print("-" * 65)
+print(final_table)
+print("-" * 65)
+
+# Збереження у CSV (щоб вставити у Word)
+output_path = r'D:\SC_GRP\git_clone\data\analysis\Descriptive_Statistics_Table_2.2.csv'
+try:
+    final_table.to_csv(output_path)
+    print(f"\nТаблицю збережено у файл: {output_path}")
+except:
+    print("\nНе вдалося зберегти CSV (перевірте шлях), але таблиця виведена вище.")
+
+# Перевірка на сильну асиметрію (Skewness > |2|)
+high_skew = final_table[abs(final_table['Skewness']) > 2]
+if not high_skew.empty:
+    print("\n⚠️ УВАГА! Змінні з високою асиметрією (> |2|):")
+    print(high_skew[['Skewness', 'Kurtosis']])
+else:
+    print("\n✅ Критичної асиметрії не виявлено.")
+
 
 ### STANDARDIZATION OF VAR SCALES
 
@@ -341,11 +405,76 @@ if high_corr_pairs:
 else:
     print("✅ Критичної мультиколінеарності не виявлено. Всі r < 0.9.")
 
-### SAVE THE RESULTS
+### NEW BLOCK: DOMAIN-SPECIFIC CORRELATION MATRICES
 
-df_final = df[['cntry_AN', 'year', 'group_year', 'A001_Rev_std', 'A002_Rev_std', 'A004_Rev_std', 'E069_06_Rev_std', 'E069_07_Rev_std',
-    'E069_11_Rev_std', 'E069_12_Rev_std', 'E069_17_Rev_std', 'E023_Rev_std', 'C039_Rev_std',
-    'G006_Rev_std', 'E025_Rev_std', 'E265_05_Rev_std', 'E265_06_Rev_std', 'A124_02_Rev_std', 'A124_06_Rev_std', 'G007_34_B_Rev_std',
-    'A041_Rev_std', 'Civic_Membership_Index_std', 'Civic_Membership_Index_Rev_std',
-    'A165_Rev_std', 'F115_Rev_std', 'F116_Rev_std', 'F117_Rev_std', 'F118_Rev_std']]
-df_final.to_csv("data/analysis/EVS_WVS_Cleaned_For_MGCFA.csv", index=False)
+print("\n" + "=" * 60)
+print("🔍 АНАЛІЗ КОРЕЛЯЦІЙ ЗА ТЕОРЕТИЧНИМИ ДОМЕНАМИ")
+print("=" * 60)
+
+# 1. Визначення доменів (Згідно вашої теоретичної моделі)
+# Важливо: ми використовуємо назви змінних зі скрипта (з _std, якщо вони вже створені)
+domains = {
+    'Participation (Участь)': [
+        'E025_Rev_std',
+        'Civic_Membership_Index_std' # Використовуємо _std версію індексу
+    ],
+    'Bridging (Відкритість)': [
+        'G007_34_B_Rev_std', 'A165_Rev_std'
+    ],
+    'Linking (Зв\'язаність/Довіра)': [
+        'E069_06_Rev_std', 'E069_07_Rev_std',
+        'E069_11_Rev_std', 'E069_12_Rev_std', 'E069_17_Rev_std'
+    ],
+    'Civic Norms (Громадянські норми)': [
+        'F115_Rev_std', 'F116_Rev_std', 'F117_Rev_std'
+    ],
+    'Bonding (Близькі зв\'язки)': [
+        'A001_Rev_std', 'A002_Rev_std'
+    ]
+}
+
+# 2. Побудова графіків
+# Перевіряємо, чи є змінні в датафреймі
+for domain_name, vars_list in domains.items():
+    # Фільтруємо ті, що реально існують у df
+    valid_vars = [v for v in vars_list if v in df.columns]
+
+    if len(valid_vars) < 2:
+        print(f"⚠️ Пропуск домену '{domain_name}': менше 2 змінних знайдено.")
+        continue
+
+    # Розрахунок кореляції для блоку
+    domain_corr = df[valid_vars].corr()
+
+    # Візуалізація
+    plt.figure(figsize=(8, 6))
+    sns.heatmap(
+        domain_corr,
+        annot=True,
+        fmt=".2f",
+        cmap='coolwarm',
+        vmin=-1, vmax=1,
+        square=True,
+        linewidths=.5,
+        cbar_kws={"shrink": .8}
+    )
+    plt.title(f'Кореляції: {domain_name}', fontsize=14, fontweight='bold')
+    plt.xticks(rotation=45, ha='right')
+    plt.yticks(rotation=0)
+    plt.tight_layout()
+    plt.show() # Відображає графік одразу після генерації
+
+    # Вивід середньої кореляції в блоці (Reliability proxy)
+    # Беремо середнє з нижнього трикутника (без діагоналі)
+    mask = np.tril(np.ones_like(domain_corr, dtype=bool), k=-1)
+    mean_r = domain_corr.where(mask).stack().mean()
+    print(f"📊 {domain_name}: Середня кореляція r = {mean_r:.3f}")
+
+# ### SAVE THE RESULTS
+#
+# df_final = df[['cntry_AN', 'year', 'group_year', 'A001_Rev_std', 'A002_Rev_std', 'A004_Rev_std', 'E069_06_Rev_std', 'E069_07_Rev_std',
+#     'E069_11_Rev_std', 'E069_12_Rev_std', 'E069_17_Rev_std', 'E023_Rev_std', 'C039_Rev_std',
+#     'G006_Rev_std', 'E025_Rev_std', 'E265_05_Rev_std', 'E265_06_Rev_std', 'A124_02_Rev_std', 'A124_06_Rev_std', 'G007_34_B_Rev_std',
+#     'A041_Rev_std', 'Civic_Membership_Index_std', 'Civic_Membership_Index_Rev_std',
+#     'A165_Rev_std', 'F115_Rev_std', 'F116_Rev_std', 'F117_Rev_std', 'F118_Rev_std']]
+# df_final.to_csv("data/analysis/EVS_WVS_Cleaned_For_MGCFA.csv", index=False)
