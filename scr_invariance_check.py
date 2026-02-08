@@ -12,7 +12,7 @@ df = pd.read_csv(r'D:\SC_GRP\git_clone\data/analysis/EVS_WVS_Cleaned_For_MGCFA.c
 model_desc = """
 
     # 1. Вертикальна Зв'язанність (Connectedness) = Linking
-    Connectedness =~ G006_Rev_std + E069_06_Rev_std + E069_07_Rev_std + E069_11_Rev_std + E069_12_Rev_std
+    Connectedness =~ G006_Rev_std + E069_06_Rev_std + E069_07_Rev_std + E069_17_Rev_std + E069_12_Rev_std
 
     # 2. Громадянська активність (Participation)
     Participation =~ A004_Rev_std + E023_Rev_std + E025_Rev_std + E069_11_Rev_std
