@@ -234,7 +234,7 @@ print("\nІНТЕРПРЕТАЦІЯ:")
 print("Якщо різниця (Diff) для більшості змінних < 0.2, можна вважати метричну інваріантність ПРИЙНЯТНОЮ (Partial).")
 print("Змінні з ризиком HIGH - це ті, які розуміються по-різному.")
 
-########################################################3
+########################################################
 print("\n" + "="*40)
 print("--- КРОК 4: ВИВЕСТИ РЕЗУЛЬТАТИ ВСІХ КРАЇН ---")
 print("="*40)
@@ -287,94 +287,203 @@ for country in target_countries:
 
 print("-" * 45)
 
+##########################################################################
+######## КРОК 5: ТАБЛИЦЯ ФАКТОРНИХ НАВАНТАЖЕНЬ (FACTOR LOADINGS) #########
+##########################################################################
 print("\n" + "=" * 60)
-print("--- КРОК 5: ГЛОБАЛЬНИЙ РОЗРАХУНОК ФАКТОРНИХ ОЦІНОК ---")
+print("--- КРОК 5: ТАБЛИЦЯ ФАКТОРНИХ НАВАНТАЖЕНЬ (FACTOR LOADINGS) ---")
 print("=" * 60)
 
-# 1. Підготовка даних
-# Виключаємо "погані" країни з самого датасету перед навчанням моделі,
-# щоб вони не викривляли "європейський стандарт"
-excluded_countries = ['GR', 'LT']
-clean_df = df[~df['cntry_AN'].isin(excluded_countries)].copy()
-
-print(f"Навчання ГЛОБАЛЬНОЇ моделі на {len(clean_df)} респондентах...")
-print(f"Виключено: {excluded_countries}")
-
-# 2. Навчання однієї спільної моделі (The European Yardstick)
-model_global = Model(model_desc)
-# Ми фітимо на всіх даних разом!
-# Це створює єдині коефіцієнти навантажень для всієї Європи.
-model_global.fit(clean_df)
-print("✅ Глобальна модель навчена.")
-
-# 3. Розрахунок факторів (Predict)
-# Тепер ми використовуємо цю одну модель для всіх
-my_factors = ['Linking', 'Participation', 'Civic', 'Bridging']
-
-print("Розрахунок латентних змінних...")
+# 1. Навчаємо модель на повній вибірці (Pooled Data)
+print("Навчання глобальної моделі для отримання коефіцієнтів...")
 try:
-    # Отримуємо "сирі" фактори для всіх одразу
-    latents = model_global.predict_factors(clean_df)
-
-    # Фільтруємо потрібні колонки
-    latents = latents[[c for c in my_factors if c in latents.columns]]
-
-    # Додаємо метадані назад (Country, Year)
-    # Важливо: індекси мають збігатися, semopy це зберігає
-    latents['Country'] = clean_df['cntry_AN'].values
-
-    if 'year' in clean_df.columns:
-        latents['Year'] = clean_df['year'].values
-    elif 'A_YEAR' in clean_df.columns:
-        latents['Year'] = clean_df['A_YEAR'].values
-    else:
-        latents['Year'] = 0
-
-    print(f"✅ Розраховано оцінки для {len(latents)} респондентів.")
-
+    model_global = Model(model_desc)
+    model_global.fit(df)
 except Exception as e:
-    print(f"❌ Критична помилка розрахунку: {e}")
-    latents = pd.DataFrame()  # Empty to prevent next steps crashing
+    print(f"Помилка навчання моделі: {e}")
+    # Якщо модель впала, створюємо пусту структуру, щоб код не зупинився
+    model_global = None
 
-# 4. Нормалізація та Експорт
-if not latents.empty:
+if model_global:
+    # 2. Отримуємо параметри з інспектора
+    # std_est=True додає колонку 'Est. Std' (стандартизовані навантаження)
+    inspect = model_global.inspect(std_est=True)
 
-    # Нормалізація (Min-Max)
-    # Тепер, коли ми маємо реальну варіацію між країнами,
-    # Min буде у найгіршої країни, а Max - у найкращої.
-    print("\nНормалізація даних [0, 1]...")
-    factors_present = [f for f in my_factors if f in latents.columns]
+    # 3. Фільтруємо тільки вимірювальну модель (op == '~')
+    loadings = inspect[inspect['op'] == '~'].copy()
 
-    scaler = MinMaxScaler(feature_range=(0, 1))
-    latents[factors_present] = scaler.fit_transform(latents[factors_present])
+    # 4. Форматуємо таблицю (БЕЗПЕЧНИЙ ВИБІР КОЛОНОК)
+    available_cols = loadings.columns.tolist()
 
-    # Збереження мікро-даних
-    path_ind = r'D:\SC_GRP\git_clone\data\analysis\Social_Cohesion_Individual_Scores_Global.csv'
-    latents.to_csv(path_ind, index=False)
-    print(f"💾 Мікро-дані збережено: {path_ind}")
+    # Визначаємо, як називаються колонки у вашій версії
+    col_std = 'Est. Std' if 'Est. Std' in available_cols else 'Estimate'
+    col_se = 'Std. Err' if 'Std. Err' in available_cols else 'se' if 'se' in available_cols else None
 
-    # --- АГРЕГАЦІЯ ---
-    print("\nАгрегація по країнах...")
-    agg_df = latents.groupby(['Country', 'Year'])[factors_present].agg(['mean', 'std'])
+    # Формуємо список колонок для вибірки
+    cols_to_select = ['rval', 'lval', col_std, 'p-value']
+    if col_se:
+        cols_to_select.append(col_se)
 
-    # Випрямлення назв
-    agg_df.columns = ['_'.join(col).strip() for col in agg_df.columns.values]
-    agg_df.reset_index(inplace=True)
-    rename_map = {f'{f}_mean': f for f in factors_present}
-    agg_df.rename(columns=rename_map, inplace=True)
+    loadings_table = loadings[cols_to_select].copy()
 
-    path_agg = r'D:\SC_GRP\git_clone\data\analysis\Social_Cohesion_Country_Level.csv'
-    agg_df.to_csv(path_agg, index=False)
+    # Перейменовуємо для краси
+    rename_map = {
+        'rval': 'Factor',
+        'lval': 'Indicator',
+        col_std: 'Lambda (Std)',
+        'p-value': 'P-value'
+    }
+    if col_se:
+        rename_map[col_se] = 'SE'
 
-    print(f"💾 Макро-дані (для економетрики) збережено: {path_agg}")
+    loadings_table.rename(columns=rename_map, inplace=True)
 
-    # ВИВІД ДЛЯ ПЕРЕВІРКИ
-    print("\n--- ПЕРЕВІРКА РЕЗУЛЬТАТУ (Мають бути різні середні!) ---")
-    print(agg_df[['Country', 'Year', 'Linking', 'Civic']].head(10).to_string())
+    # Якщо SE не знайшлося, створюємо пусту колонку з числами (NaN)
+    if 'SE' not in loadings_table.columns:
+        loadings_table['SE'] = np.nan
 
-    # Перевірка розкиду середніх
-    print("\nСтатистика по середніх значеннях країн (Min/Max мають відрізнятись):")
-    print(agg_df[factors_present].describe().loc[['min', 'max', 'mean']])
+    # --- ВИПРАВЛЕННЯ ПОМИЛКИ: ПРИМУСОВА КОНВЕРТАЦІЯ В ЧИСЛА ---
+    numeric_cols = ['Lambda (Std)', 'P-value', 'SE']
+    for col in numeric_cols:
+        # errors='coerce' перетворить будь-який текст на NaN (число)
+        loadings_table[col] = pd.to_numeric(loadings_table[col], errors='coerce')
 
+    # 5. Сортуємо
+    loadings_table = loadings_table.sort_values(by=['Factor', 'Lambda (Std)'], ascending=[True, False])
+
+    # 6. Вивід у консоль (Тепер безпечний, бо там точно числа)
+    print("\nТаблиця 2.X. Стандартизовані факторні навантаження (Global Model):")
+    print("-" * 85)
+
+
+    # Визначаємо функцію для безпечного форматування (щоб NaN показувати як прочерк)
+    def safe_format(x):
+        return "{:.3f}".format(x) if pd.notnull(x) else "-"
+
+
+    print(loadings_table.to_string(index=False, formatters={
+        'Lambda (Std)': safe_format,
+        'P-value': safe_format,
+        'SE': safe_format
+    }))
+    print("-" * 85)
+
+    # 7. Автоматична перевірка якості індикаторів
+    print("\n--- Аналіз надійності індикаторів ---")
+
+    # Фільтруємо NaN для перевірки
+    valid_loadings = loadings_table.dropna(subset=['Lambda (Std)'])
+
+    strong_indicators = valid_loadings[valid_loadings['Lambda (Std)'] >= 0.5]
+    weak_indicators = valid_loadings[valid_loadings['Lambda (Std)'] < 0.5]
+
+    print(f"✅ Сильних індикаторів (>= 0.5): {len(strong_indicators)}")
+    if not weak_indicators.empty:
+        print(f"⚠️ Слабких індикаторів (< 0.5): {len(weak_indicators)}")
+        print(weak_indicators[['Factor', 'Indicator', 'Lambda (Std)']])
+    else:
+        print("🎉 Всі індикатори мають достатнє навантаження (> 0.5).")
+
+    # 8. Збереження у CSV
+    output_path = r'D:\SC_GRP\git_clone\data\analysis\Final_Factor_Loadings.csv'
+    try:
+        loadings_table.to_csv(output_path, index=False)
+        print(f"\nТаблицю збережено: {output_path}")
+    except:
+        print("\nНе вдалося зберегти файл CSV.")
 else:
-    print("Дані не отримано.")
+    print("Не вдалося розрахувати модель, таблиця не створена.")
+
+
+#
+# print("\n" + "=" * 60)
+# print("--- КРОК 5: ГЛОБАЛЬНИЙ РОЗРАХУНОК ФАКТОРНИХ ОЦІНОК ---")
+# print("=" * 60)
+#
+# # 1. Підготовка даних
+# # Виключаємо "погані" країни з самого датасету перед навчанням моделі,
+# # щоб вони не викривляли "європейський стандарт"
+# excluded_countries = ['GR', 'LT']
+# clean_df = df[~df['cntry_AN'].isin(excluded_countries)].copy()
+#
+# print(f"Навчання ГЛОБАЛЬНОЇ моделі на {len(clean_df)} респондентах...")
+# print(f"Виключено: {excluded_countries}")
+#
+# # 2. Навчання однієї спільної моделі (The European Yardstick)
+# model_global = Model(model_desc)
+# # Ми фітимо на всіх даних разом!
+# # Це створює єдині коефіцієнти навантажень для всієї Європи.
+# model_global.fit(clean_df)
+# print("✅ Глобальна модель навчена.")
+#
+# # 3. Розрахунок факторів (Predict)
+# # Тепер ми використовуємо цю одну модель для всіх
+# my_factors = ['Linking', 'Participation', 'Civic', 'Bridging']
+#
+# print("Розрахунок латентних змінних...")
+# try:
+#     # Отримуємо "сирі" фактори для всіх одразу
+#     latents = model_global.predict_factors(clean_df)
+#
+#     # Фільтруємо потрібні колонки
+#     latents = latents[[c for c in my_factors if c in latents.columns]]
+#
+#     # Додаємо метадані назад (Country, Year)
+#     # Важливо: індекси мають збігатися, semopy це зберігає
+#     latents['Country'] = clean_df['cntry_AN'].values
+#
+#     if 'year' in clean_df.columns:
+#         latents['Year'] = clean_df['year'].values
+#     elif 'A_YEAR' in clean_df.columns:
+#         latents['Year'] = clean_df['A_YEAR'].values
+#     else:
+#         latents['Year'] = 0
+#
+#     print(f"✅ Розраховано оцінки для {len(latents)} респондентів.")
+#
+# except Exception as e:
+#     print(f"❌ Критична помилка розрахунку: {e}")
+#     latents = pd.DataFrame()  # Empty to prevent next steps crashing
+#
+# # 4. Нормалізація та Експорт
+# if not latents.empty:
+#
+#     # Нормалізація (Min-Max)
+#     # Тепер, коли ми маємо реальну варіацію між країнами,
+#     # Min буде у найгіршої країни, а Max - у найкращої.
+#     print("\nНормалізація даних [0, 1]...")
+#     factors_present = [f for f in my_factors if f in latents.columns]
+#
+#     scaler = MinMaxScaler(feature_range=(0, 1))
+#     latents[factors_present] = scaler.fit_transform(latents[factors_present])
+#
+#     # Збереження мікро-даних
+#     path_ind = r'D:\SC_GRP\git_clone\data\analysis\Social_Cohesion_Individual_Scores_Global.csv'
+#     latents.to_csv(path_ind, index=False)
+#     print(f"💾 Мікро-дані збережено: {path_ind}")
+#
+#     # --- АГРЕГАЦІЯ ---
+#     print("\nАгрегація по країнах...")
+#     agg_df = latents.groupby(['Country', 'Year'])[factors_present].agg(['mean', 'std'])
+#
+#     # Випрямлення назв
+#     agg_df.columns = ['_'.join(col).strip() for col in agg_df.columns.values]
+#     agg_df.reset_index(inplace=True)
+#     rename_map = {f'{f}_mean': f for f in factors_present}
+#     agg_df.rename(columns=rename_map, inplace=True)
+#
+#     path_agg = r'D:\SC_GRP\git_clone\data\analysis\Social_Cohesion_Country_Level.csv'
+#     agg_df.to_csv(path_agg, index=False)
+#
+#     print(f"💾 Макро-дані (для економетрики) збережено: {path_agg}")
+#
+#     # ВИВІД ДЛЯ ПЕРЕВІРКИ
+#     print("\n--- ПЕРЕВІРКА РЕЗУЛЬТАТУ (Мають бути різні середні!) ---")
+#     print(agg_df[['Country', 'Year', 'Linking', 'Civic']].head(10).to_string())
+#
+#     # Перевірка розкиду середніх
+#     print("\nСтатистика по середніх значеннях країн (Min/Max мають відрізнятись):")
+#     print(agg_df[factors_present].describe().loc[['min', 'max', 'mean']])
+#
+# else:
+#     print("Дані не отримано.")

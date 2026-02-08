@@ -121,7 +121,7 @@ vars_to_check = [
     'G006_Rev', 'E025_Rev', 'E265_05_Rev', 'E265_06_Rev', 'A124_02_Rev', 'A124_06_Rev', 'G007_34_B_Rev', 'A041_Rev',
     'A066', 'A067', 'A071', 'A072', 'A074', 'A079', 'A080_01',
     'Civic_Membership_Index',
-    'A165_Rev', 'F115_Rev', 'F116_Rev', 'F117_Rev', 'F118_Rev'
+    'A165_Rev', 'F115_Rev', 'F116_Rev', 'F117_Rev', 'F118_Rev', 'F118'
 ]
 
 # Перевіряємо, які змінні фактично існують у датафреймі, щоб код не впав з помилкою
@@ -231,7 +231,7 @@ vars_to_scale = [
     'E069_11_Rev', 'E069_12_Rev', 'E069_17_Rev', 'E023_Rev', 'C039_Rev',
     'G006_Rev', 'E025_Rev', 'E265_05_Rev', 'E265_06_Rev', 'A124_02_Rev', 'A124_06_Rev', 'G007_34_B_Rev',
     'A041_Rev', 'Civic_Membership_Index', 'Civic_Membership_Index_Rev',
-    'A165_Rev', 'F115_Rev', 'F116_Rev', 'F117_Rev', 'F118_Rev'
+    'A165_Rev', 'F115_Rev', 'F116_Rev', 'F117_Rev', 'F118_Rev', 'F118'
 ]
 
 # Перевірка наявності змінних
@@ -271,7 +271,7 @@ scale_settings = {
 
     # Група 10-бальних шкал
     'scale_10': [
-        'F115_Rev', 'F116_Rev', 'F117_Rev', 'F118_Rev'
+        'F115_Rev', 'F116_Rev', 'F117_Rev', 'F118_Rev', 'F118'
     ]
 }
 
@@ -333,7 +333,7 @@ base_vars = [
     'E069_11_Rev', 'E069_12_Rev', 'E069_17_Rev', 'E023_Rev', 'C039_Rev',
     'G006_Rev', 'E025_Rev', 'E265_05_Rev', 'E265_06_Rev', 'A124_02_Rev', 'A124_06_Rev', 'G007_34_B_Rev',
     'A041_Rev', 'Civic_Membership_Index', 'Civic_Membership_Index_Rev',
-    'A165_Rev', 'F115_Rev', 'F116_Rev', 'F117_Rev', 'F118_Rev'
+    'A165_Rev', 'F115_Rev', 'F116_Rev', 'F117_Rev', 'F118_Rev', 'F118'
 ]
 
 # Додаємо суфікс _std, оскільки ми працюємо зі стандартизованими даними
@@ -470,11 +470,11 @@ for domain_name, vars_list in domains.items():
     mean_r = domain_corr.where(mask).stack().mean()
     print(f"📊 {domain_name}: Середня кореляція r = {mean_r:.3f}")
 
-# ### SAVE THE RESULTS
-#
-# df_final = df[['cntry_AN', 'year', 'group_year', 'A001_Rev_std', 'A002_Rev_std', 'A004_Rev_std', 'E069_06_Rev_std', 'E069_07_Rev_std',
-#     'E069_11_Rev_std', 'E069_12_Rev_std', 'E069_17_Rev_std', 'E023_Rev_std', 'C039_Rev_std',
-#     'G006_Rev_std', 'E025_Rev_std', 'E265_05_Rev_std', 'E265_06_Rev_std', 'A124_02_Rev_std', 'A124_06_Rev_std', 'G007_34_B_Rev_std',
-#     'A041_Rev_std', 'Civic_Membership_Index_std', 'Civic_Membership_Index_Rev_std',
-#     'A165_Rev_std', 'F115_Rev_std', 'F116_Rev_std', 'F117_Rev_std', 'F118_Rev_std']]
-# df_final.to_csv("data/analysis/EVS_WVS_Cleaned_For_MGCFA.csv", index=False)
+### SAVE THE RESULTS
+
+df_final = df[['cntry_AN', 'year', 'group_year', 'A001_Rev_std', 'A002_Rev_std', 'A004_Rev_std', 'E069_06_Rev_std', 'E069_07_Rev_std',
+    'E069_11_Rev_std', 'E069_12_Rev_std', 'E069_17_Rev_std', 'E023_Rev_std', 'C039_Rev_std',
+    'G006_Rev_std', 'E025_Rev_std', 'E265_05_Rev_std', 'E265_06_Rev_std', 'A124_02_Rev_std', 'A124_06_Rev_std', 'G007_34_B_Rev_std',
+    'A041_Rev_std', 'Civic_Membership_Index_std', 'Civic_Membership_Index_Rev_std',
+    'A165_Rev_std', 'F115_Rev_std', 'F116_Rev_std', 'F117_Rev_std', 'F118_Rev_std', 'F118_std']]
+df_final.to_csv("data/analysis/EVS_WVS_Cleaned_For_MGCFA.csv", index=False)
