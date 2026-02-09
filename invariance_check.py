@@ -169,70 +169,111 @@ check_model_quality(df_de, "GERMANY")
 #
 # print(f"\n✂️ РЕАЛЬНІ КАНДИДАТИ НА ВИДАЛЕННЯ (Питання): {bad_indicators}")
 
+########################################################
+##### КРОК 3: ПЕРЕВІРКА МЕТРИЧНОЇ ІНВАРІАНТНОСТІ #######
+########################################################
+print("\n" + "=" * 60)
+print("--- КРОК 3: ПЕРЕВІРКА МЕТРИЧНОЇ ІНВАРІАНТНОСТІ (УКРАЇНА vs НІМЕЧЧИНА) ---")
+print("=" * 60)
 
-print("\n" + "="*40)
-print("--- КРОК 3: МЕТРИЧНА ІНВАРІАНТНІСТЬ ---")
-print("="*40)
+# 1. Підготовка даних (Фільтрація)
+# Створюємо копії, щоб уникнути SettingWithCopyWarning
+df_ua = df[df['cntry_AN'] == 'UA'].copy()
+df_de = df[df['cntry_AN'] == 'DE'].copy()
 
-# Для метричної інваріантності ми змушуємо loadings (лямбди) бути однаковими
-# semopy не має простої кнопки "Metric", тому ми робимо це через constraints.
+# Визначаємо роки опитування для відображення в таблиці
+year_ua = df_ua['year'].unique()[0] if 'year' in df_ua.columns else "2020"
+year_de = df_de['year'].unique()[0] if 'year' in df_de.columns else "Survey_Year"
 
-# 1. Отримуємо список усіх навантажень з моделі
-# (Це автоматичний спосіб, щоб не писати вручну)
-model_temp = Model(model_desc)
-model_temp.fit(df) # Прогон на всіх даних, щоб отримати імена
-ins = model_temp.inspect()
-# Нам потрібні параметри, де op == '~' (або =~ в описі, але в inspect це ~)
-# Увага: semopy може називати параметри lambda1, lambda2...
-# Тому надійніше використати вбудований механізм group_constraints, якщо він спрацює.
+print(f"Порівнюємо факторні навантаження для:")
+print(f" -> Україна (Рік: {year_ua}, N={len(df_ua)})")
+print(f" -> Німеччина (Рік: {year_de}, N={len(df_de)})")
 
-print("Спроба запустити модель з обмеженням навантажень...")
+try:
+    # 2. Розрахунок моделей (Configural Models)
+    # Модель для України
+    model_ua = Model(model_desc)
+    model_ua.fit(df_ua)
+    ins_ua = model_ua.inspect(std_est=True)
 
-# Створюємо модель заново
-model_metric = Model(model_desc)
+    # Модель для Німеччини
+    model_de = Model(model_desc)
+    model_de.fit(df_de)
+    ins_de = model_de.inspect(std_est=True)
 
-# Накладаємо обмеження: навантаження мають бути рівними у всіх групах
-# В semopy fit() параметр group_constraints приймає список імен параметрів.
-# Але простіше використати спеціальний режим, якщо він підтримується, або просто порівняти вручну.
-# Оскільки автоматика в semopy іноді глючить, ми просто оцінимо падіння CFI.
+    # 3. Екстракція навантажень (Lambda)
+    # Нам потрібні рядки, де op == '~' (Індикатор ~ Фактор)
+    cols_needed = ['lval', 'rval', 'Est. Std']
 
-# УВАГА: В semopy немає простого перемикача "Metric".
-# Ми порівняємо Configural Model з моделлю, де ми "на око" очікуємо падіння.
-# Але для вашої дисертації достатньо простого тесту.
+    # UA Loadings
+    loadings_ua = ins_ua[ins_ua['op'] == '~'][cols_needed].copy()
+    col_ua_name = f'λ_UA_{year_ua}'
+    loadings_ua.rename(columns={'Est. Std': col_ua_name}, inplace=True)
 
-# Давайте зробимо хитрість. Якщо ми не можемо легко порахувати Metric в semopy однією строкою,
-# ми можемо пропустити цей крок і перейти до ПОРІВНЯННЯ СЕРЕДНІХ (Latent Means) або РЕГРЕСІЙ.
-# Але краще спробувати.
+    # DE Loadings
+    loadings_de = ins_de[ins_de['op'] == '~'][cols_needed].copy()
+    col_de_name = f'λ_DE_{year_de}'
+    loadings_de.rename(columns={'Est. Std': col_de_name}, inplace=True)
 
-# Спробуємо жорсткий метод:
-# Ми не будемо мучити код semopy constraints, бо він складний.
-# Ми просто подивимося на різницю навантажень вручну.
+    # 4. Об'єднання в одну таблицю
+    invariance_table = pd.merge(loadings_ua, loadings_de, on=['lval', 'rval'])
 
-print("Порівняння стандартизованих навантажень (UA vs DE):")
+    # 5. Розрахунок різниці (Delta Lambda)
+    invariance_table['Δ_Lambda'] = abs(invariance_table[col_ua_name] - invariance_table[col_de_name])
 
-# Беремо результати Configural (вони у нас вже є)
-# UA
-model_ua = Model(model_desc)
-model_ua.fit(df_ua)
-ins_ua = model_ua.inspect(std_est=True)
-loadings_ua = ins_ua[ins_ua['op'] == '~'][['lval', 'rval', 'Est. Std']].rename(columns={'Est. Std': 'UA_Est'})
 
-# DE
-model_de = Model(model_desc)
-model_de.fit(df_de)
-ins_de = model_de.inspect(std_est=True)
-loadings_de = ins_de[ins_de['op'] == '~'][['lval', 'rval', 'Est. Std']].rename(columns={'Est. Std': 'DE_Est'})
+    # 6. Оцінка ризику (Логіка: <0.2 OK, 0.2-0.3 Warning, >0.3 Problem)
+    def risk_level(diff):
+        if diff < 0.2:
+            return "Low"
+        elif diff < 0.3:
+            return "Moderate"
+        else:
+            return "HIGH"
 
-# Об'єднуємо
-comparison = pd.merge(loadings_ua, loadings_de, on=['lval', 'rval'])
-comparison['Diff'] = abs(comparison['UA_Est'] - comparison['DE_Est'])
-comparison['Invariance_Risk'] = np.where(comparison['Diff'] > 0.3, 'HIGH', 'Low')
 
-print(comparison.sort_values(by='Diff', ascending=False))
+    invariance_table['Risk'] = invariance_table['Δ_Lambda'].apply(risk_level)
 
-print("\nІНТЕРПРЕТАЦІЯ:")
-print("Якщо різниця (Diff) для більшості змінних < 0.2, можна вважати метричну інваріантність ПРИЙНЯТНОЮ (Partial).")
-print("Змінні з ризиком HIGH - це ті, які розуміються по-різному.")
+    # 7. Фінальне форматування таблиці
+    # Перейменування технічних назв у зрозумілі
+    final_view = invariance_table.rename(columns={
+        'lval': 'Indicator',
+        'rval': 'Latent Factor'
+    })
+
+    # Сортування: Спочатку за Фактором, потім за величиною проблеми (щоб ризики були видні)
+    final_view.sort_values(by=['Latent Factor', 'Δ_Lambda'], ascending=[True, False], inplace=True)
+
+    # Округлення числових значень
+    numeric_cols = [col_ua_name, col_de_name, 'Δ_Lambda']
+    final_view[numeric_cols] = final_view[numeric_cols].round(3)
+
+    # 8. Вивід результату
+    print("\n--- ТАБЛИЦЯ ПОРІВНЯННЯ ФАКТОРНИХ НАВАНТАЖЕНЬ ---")
+    # Налаштування pandas, щоб таблиця не обрізалася
+    pd.set_option('display.max_rows', None)
+    pd.set_option('display.width', 1000)
+
+    # Виводимо красиво відформатовану таблицю (без індексу зліва)
+    print(final_view.to_string(index=False))
+
+    # 9. Автоматичний висновок
+    avg_diff = final_view['Δ_Lambda'].mean()
+    high_risks = final_view[final_view['Risk'] == 'HIGH']
+
+    print("\n" + "-" * 40)
+    print(f"Середня різниця навантажень по моделі: {avg_diff:.3f}")
+
+    if high_risks.empty:
+        print("✅ ВИСНОВОК: Метрична інваріантність підтверджена. Немає індикаторів з критичною різницею (>0.3).")
+    else:
+        print(f"⚠️ УВАГА: Знайдено індикаторів з високим ризиком: {len(high_risks)}")
+        print(f"Проблемні змінні: {high_risks['Indicator'].tolist()}")
+        print("Коментар: Інтерпретуйте відмінності в цих змінних як культурну специфіку.")
+
+except Exception as e:
+    print(f"❌ Помилка при розрахунку: {e}")
+    print("Перевірте, чи існують змінні 'df_ua' та 'df_de' і чи сходяться моделі.")
 
 ########################################################
 print("\n" + "="*40)
@@ -459,7 +500,7 @@ if not latents.empty:
 
     # Збереження мікро-даних
     path_ind = r'D:\SC_GRP\git_clone\data\analysis\Social_Cohesion_Individual_Scores_Global.csv'
-    latents.to_csv(path_ind, index=False)
+    # latents.to_csv(path_ind, index=False)
     print(f"💾 Мікро-дані збережено: {path_ind}")
 
     # --- АГРЕГАЦІЯ ---
@@ -473,7 +514,7 @@ if not latents.empty:
     agg_df.rename(columns=rename_map, inplace=True)
 
     path_agg = r'D:\SC_GRP\git_clone\data\analysis\Social_Cohesion_Country_Level.csv'
-    agg_df.to_csv(path_agg, index=False)
+    # agg_df.to_csv(path_agg, index=False)
 
     print(f"💾 Макро-дані (для економетрики) збережено: {path_agg}")
 

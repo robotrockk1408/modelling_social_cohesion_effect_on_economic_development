@@ -115,7 +115,7 @@ for idx, row in df_robust.iterrows():
 
             # Social Cohesion Factors
             'SC_Part': row['Participation'],
-            'SC_Conn': row['Connectedness']
+            'SC_Link': row['Linking']
         }
 
         # Post-Socialist Dummy
@@ -160,10 +160,10 @@ except Exception as e:
 
 # --- TEST 3: INTERACTION EFFECT ---
 print("\n" + "-" * 50)
-print("TEST 3: Interaction (Participation * Connectedness)")
+print("TEST 3: Interaction (Participation * Linking)")
 print("-" * 50)
 try:
-    mod_inter = smf.ols('ln_Y ~ ln_K + ln_L + SC_Part * SC_Conn', data=df_reg).fit()
+    mod_inter = smf.ols('ln_Y ~ ln_K + ln_L + SC_Part * SC_Link', data=df_reg).fit()
     print(mod_inter.summary())
 except Exception as e:
     print(f"Error: {e}")

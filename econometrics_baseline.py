@@ -48,11 +48,11 @@ for idx, row in df.iterrows():
             'L': row[col_lab],  # Праця
             'H': row[col_edu],  # Освіта (Human Capital)
             # Наші фактори згуртованості (знадобляться пізніше, беремо просто щоб були)
-            'SC_Connectedness': row.get('Connectedness'),
+            'SC_Linking': row.get('Linking'),
             'SC_Civic': row.get('Civic'),
             'SC_Bridging': row.get('Bridging'),
             'SC_Participation': row.get('Participation'),
-            'SC_Connectedness_std': row.get('Connectedness_std'),
+            'SC_Linking_std': row.get('Linking_std'),
             'SC_Civic_std': row.get('Civic_std'),
             'SC_Bridging_std': row.get('Bridging_std'),
             'SC_Participation_std': row.get('Participation_std'),
@@ -130,8 +130,8 @@ df_reg['Residuals'] = model_1.resid
 
 print("\n--- КОРЕЛЯЦІЯ ЗАЛИШКІВ ЗІ ЗГУРТОВАНІСТЮ ---")
 print("Якщо кореляція значуща, значить згуртованість пояснює те, що не пояснила економіка.")
-correlations = df_reg[['Residuals', 'SC_Connectedness', 'SC_Civic', "SC_Bridging", "SC_Participation",
-                       'SC_Connectedness_std', 'SC_Civic_std', "SC_Bridging_std", "SC_Participation_std"]].corr()
+correlations = df_reg[['Residuals', 'SC_Linking', 'SC_Civic', "SC_Bridging", "SC_Participation",
+                       'SC_Linking_std', 'SC_Civic_std', "SC_Bridging_std", "SC_Participation_std"]].corr()
 print(correlations['Residuals'])
 
 print("\n" + "="*60)
@@ -160,10 +160,10 @@ print(model_3.summary())
 # --- МОДЕЛЬ 4: Connectedness & Polarization ---
 # Перевіримо гіпотезу про те, що поляризація (std) шкодить
 print("\n" + "-"*50)
-print("MODEL 4: Polarization Check (K, L, H, Connectedness, Conn_STD)")
+print("MODEL 4: Polarization Check (K, L, H, Linking, Conn_STD)")
 print("-" * 50)
 
-model_4 = smf.ols(formula='ln_Y ~ ln_K + ln_L + ln_H + SC_Connectedness + SC_Connectedness_std', data=df_final).fit()
+model_4 = smf.ols(formula='ln_Y ~ ln_K + ln_L + ln_H + SC_Linking + SC_Linking_std', data=df_final).fit()
 print(model_4.summary())
 
 # --- ПОРІВНЯННЯ РЕЗУЛЬТАТІВ ---
@@ -194,7 +194,7 @@ try:
 
     # Список факторів для перевірки
     # Додаємо звичайні (Mean) і поляризацію (Std), якщо вони є
-    factors_to_test = ['Participation', 'Connectedness', 'Civic', 'Bridging']
+    factors_to_test = ['Participation', 'Linking', 'Civic', 'Bridging']
 
     # Перевіряємо, які колонки реально існують у файлі
     available_factors = [f for f in factors_to_test if f in df.columns]
