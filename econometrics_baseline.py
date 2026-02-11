@@ -105,20 +105,33 @@ print(model_2.summary())
 # Ми хочемо побачити, наскільки добре економіка пояснюється ТІЛЬКИ капіталом і працею.
 # Якщо точки лежать далеко від лінії, значить є "щось ще" (ваша згуртованість!)
 
-plt.figure(figsize=(10, 6))
+plt.figure(figsize=(10, 8))
 
 # Передбачені значення
 df_reg['Predicted_ln_Y'] = model_1.predict(df_reg)
 
-sns.scatterplot(x='ln_Y', y='Predicted_ln_Y', data=df_reg, hue='Country', s=100)
-# Лінія ідеального передбачення
+# hue=None, бо ми підпишемо текстом
+sns.scatterplot(x='ln_Y', y='Predicted_ln_Y', data=df_reg, s=150, color='royalblue')
+
+# Лінія
 plt.plot([df_reg['ln_Y'].min(), df_reg['ln_Y'].max()],
          [df_reg['ln_Y'].min(), df_reg['ln_Y'].max()],
          color='red', linestyle='--')
 
-plt.title('Baseline Model: Actual vs Predicted GDP (Log scale)')
+# --- ПІДПИСИ ТОЧОК ---
+# Проходимо по кожній точці і ставимо текст
+for i in range(df_reg.shape[0]):
+    plt.text(
+        x=df_reg.ln_Y.iloc[i]+0.02, # Трохи зсуваємо вправо
+        y=df_reg.Predicted_ln_Y.iloc[i],
+        s=df_reg.Country.iloc[i],
+        fontdict=dict(color='black', size=9),
+        alpha=0.7
+    )
+
+plt.title('Baseline Model: Actual vs Predicted GDP')
 plt.xlabel('Actual ln(GDP)')
-plt.ylabel('Predicted ln(GDP) by Capital & Labor')
+plt.ylabel('Predicted ln(GDP)')
 plt.grid(True)
 plt.show()
 
@@ -157,60 +170,67 @@ print("-" * 50)
 model_3 = smf.ols(formula='ln_Y ~ ln_K + ln_L + ln_H + SC_Participation', data=df_final).fit()
 print(model_3.summary())
 
-# --- МОДЕЛЬ 4: Connectedness & Polarization ---
-# Перевіримо гіпотезу про те, що поляризація (std) шкодить
+# --- МОДЕЛЬ 4: Participation & Linking Driven Economy ---
 print("\n" + "-"*50)
-print("MODEL 4: Polarization Check (K, L, H, Linking, Conn_STD)")
+print("MODEL 4: Participation & Linking Factor (K, L, Participation, Linking)")
 print("-" * 50)
 
-model_4 = smf.ols(formula='ln_Y ~ ln_K + ln_L + ln_H + SC_Linking + SC_Linking_std', data=df_final).fit()
+# Y ~ K + L + H + SC_Participation
+model_4 = smf.ols(formula='ln_Y ~ ln_K + ln_L + SC_Participation + SC_Linking', data=df_final).fit()
 print(model_4.summary())
+
+# --- МОДЕЛЬ 5: Linking & Polarization ---
+# Перевіримо гіпотезу про те, що поляризація (std) шкодить
+print("\n" + "-"*50)
+print("MODEL 5: Polarization Check (K, L, H, Linking, Linking_std)")
+print("-" * 50)
+
+model_5 = smf.ols(formula='ln_Y ~ ln_K + ln_L + ln_H + SC_Linking + SC_Linking_std', data=df_final).fit()
+print(model_5.summary())
 
 # --- ПОРІВНЯННЯ РЕЗУЛЬТАТІВ ---
 print("\n" + "="*30)
 print("   ПОРІВНЯННЯ ЕФЕКТИВНОСТІ   ")
 print("="*30)
-print(f"Baseline R2 (Economics only): {model_2.rsquared:.3f}")
+print(f"Baseline R2 (Economics only): {model_1.rsquared:.3f}")
 print(f"Model 3 R2 (+ Participation): {model_3.rsquared:.3f}")
-print(f"Model 4 R2 (+ Polarization):  {model_4.rsquared:.3f}")
+print(f"Model 4 R2 (+ Participation & Linking): {model_3.rsquared:.3f}")
+print(f"Model 5 R2 (+ Polarization):  {model_4.rsquared:.3f}")
 
-delta = model_3.rsquared - model_2.rsquared
+delta = model_4.rsquared - model_1.rsquared
 print(f"\n🔥 ПРИРІСТ ПОЯСНЮВАЛЬНОЇ СИЛИ: +{delta*100:.1f}%")
-print("Це той відсоток ВВП, який створюється завдяки активності громадян!")
+print("Це той відсоток ВВП, який створюється завдяки активності громадян і надійним інституціям!")
 
+#################################################################
+##  ЕТАП: ПОРІВНЯННЯ ВСІХ ФАКТОРІВ (HORSE RACE: SINGLE & DUAL) ##
+#################################################################
 print("\n" + "=" * 60)
-print("--- ЕТАП: ПОРІВНЯННЯ ВСІХ ФАКТОРІВ (HORSE RACE) ---")
+print("--- ЕТАП: ПОРІВНЯННЯ ВСІХ ФАКТОРІВ (HORSE RACE: SINGLE & DUAL) ---")
 print("=" * 60)
 
 # 1. Завантаження даних
 try:
     df = pd.read_csv(r'D:\SC_GRP\git_clone\data\analysis\Master_Dataset_Hybrid.csv')
-
-    # Вибираємо рік для аналізу (наприклад, 2019, до ковіду)
     target_year = 2019
+    print(f"Аналіз для року: {target_year}")
 
-    # Формуємо робочий датасет
-    cols = ['Country', f'GDP_PPP_{target_year}', f'Capital_Form_{target_year}', f'Labor_Part_{target_year}']
+    # Перевірка наявності необхідних колонок
+    base_vars = ['Participation', 'Linking', 'Bridging', 'Civic']
+    # Генеруємо назви std версій
+    std_vars = [f"{v}_std" for v in base_vars]
 
-    # Список факторів для перевірки
-    # Додаємо звичайні (Mean) і поляризацію (Std), якщо вони є
-    factors_to_test = ['Participation', 'Linking', 'Civic', 'Bridging']
+    # Створюємо список всіх потенційних факторів, які будемо шукати в CSV
+    potential_factors = base_vars + std_vars
 
-    # Перевіряємо, які колонки реально існують у файлі
-    available_factors = [f for f in factors_to_test if f in df.columns]
-
-    # Додаємо _std версії, якщо вони є (подивіться точні назви у вашому файлі, іноді це _std, іноді _SD)
-    # Припустимо, що вони називаються 'Participation_std' тощо. Якщо ні - код просто пропустить.
-    factors_std = [f"{f}_std" for f in factors_to_test]
-    available_factors += [f for f in factors_std if f in df.columns]
-
-    print(f"Будемо тестувати фактори: {available_factors}")
+    # Фільтруємо ті, що реально є в датасеті
+    available_factors = [f for f in potential_factors if f in df.columns]
+    print(f"Доступні фактори для тесту: {available_factors}")
 
 except FileNotFoundError:
     print("❌ Спочатку створіть Master_Dataset_Final.csv")
     exit()
 
-# 2. Підготовка даних
+# 2. Підготовка даних (GDP, K, L + Factors)
 reg_data = []
 for idx, row in df.iterrows():
     try:
@@ -226,63 +246,108 @@ for idx, row in df.iterrows():
             'ln_L': np.log(l_val)
         }
 
-        # Додаємо фактори
+        # Додаємо фактори (якщо значення не пусте)
         for fac in available_factors:
-            item[fac] = row[fac]
+            if pd.notna(row[fac]):
+                item[fac] = row[fac]
+            else:
+                item[fac] = np.nan
 
         reg_data.append(item)
     except:
         continue
 
-df_race = pd.DataFrame(reg_data)
-print(f"N = {len(df_race)}")
+df_race = pd.DataFrame(reg_data).dropna()  # Видаляємо рядки, де хоч чогось немає
+print(f"Кількість спостережень (N) після очистки: {len(df_race)}")
 
-# 3. Цикл моделювання
-results = []
-
-# Спочатку Базова модель (без соціології)
+# 3. Базова модель (Benchmark)
 base_mod = smf.ols('ln_Y ~ ln_K + ln_L', data=df_race).fit()
 base_r2 = base_mod.rsquared_adj
-print(f"Base Model Adj. R2: {base_r2:.3f}")
+print(f"Base Model (K+L) Adj. R2: {base_r2:.3f}")
 
+results = []
+
+# --- ЧАСТИНА 1: ОДИНОЧНІ ФАКТОРИ (SINGLE FACTORS) ---
 for fac in available_factors:
-    # Формула: Y ~ K + L + Factor
     formula = f'ln_Y ~ ln_K + ln_L + {fac}'
+    try:
+        model = smf.ols(formula, data=df_race).fit()
+
+        # Записуємо результати
+        pval = model.pvalues[fac]
+        coef = model.params[fac]
+
+        results.append({
+            'Model Type': 'Single',
+            'Variables': fac,
+            'Adj_R2': model.rsquared_adj,
+            'Delta_R2': model.rsquared_adj - base_r2,
+            'Coef': f"{coef:.3f}",
+            'P-value': f"{pval:.4f}",
+            'Signif': '✅' if pval < 0.05 else '❌'
+        })
+    except Exception as e:
+        print(f"Skip {fac}: {e}")
+
+# --- ЧАСТИНА 2: КОМБІНОВАНІ МОДЕЛІ (DUAL FACTORS) ---
+# Список пар, які ви просили
+combinations = [
+    ['Participation', 'Linking'],
+    ['Participation', 'Bridging'],
+    ['Participation', 'Linking_std']
+]
+
+for combo in combinations:
+    # Перевіряємо, чи є обидві змінні в датасеті
+    if not all(c in df_race.columns for c in combo):
+        print(f"⚠️ Пропущено пару {combo}: відсутні дані.")
+        continue
+
+    # Формула: ln_Y ~ ln_K + ln_L + Var1 + Var2
+    formula = f'ln_Y ~ ln_K + ln_L + {" + ".join(combo)}'
 
     try:
         model = smf.ols(formula, data=df_race).fit()
 
-        # Збираємо метрики
-        r2_adj = model.rsquared_adj
-        coef = model.params[fac]
-        p_val = model.pvalues[fac]
+        # Форматуємо вивід для двох змінних
+        # Coef: "2.5 / -4.1"
+        coefs_str = " / ".join([f"{model.params[c]:.3f}" for c in combo])
+        pvals_str = " / ".join([f"{model.pvalues[c]:.4f}" for c in combo])
 
-        # Приріст якості
-        delta_r2 = r2_adj - base_r2
+        # Перевірка значущості: ✅✅ (обидві), ✅❌ (одна), ❌❌ (жодної)
+        sigs = ["✅" if model.pvalues[c] < 0.05 else "❌" for c in combo]
+        sig_str = " ".join(sigs)
 
         results.append({
-            'Factor': fac,
-            'Coef': coef,
-            'P-value': p_val,
-            'Adj_R2': r2_adj,
-            'Delta_R2': delta_r2,
-            'Significant': '✅' if p_val < 0.05 else ('⚠️' if p_val < 0.1 else '❌')
+            'Model Type': 'Dual',
+            'Variables': " + ".join(combo),
+            'Adj_R2': model.rsquared_adj,
+            'Delta_R2': model.rsquared_adj - base_r2,
+            'Coef': coefs_str,
+            'P-value': pvals_str,
+            'Signif': sig_str
         })
     except Exception as e:
-        print(f"Error modeling {fac}: {e}")
+        print(f"Error dual model {combo}: {e}")
 
-# 4. Вивід результатів
+# 4. Формування фінальної таблиці
 results_df = pd.DataFrame(results).sort_values(by='Adj_R2', ascending=False)
 
-print("\n" + "=" * 60)
-print("🏆 РЕЗУЛЬТАТИ ЗМАГАННЯ ФАКТОРІВ (HORSE RACE RESULTS) 🏆")
-print("=" * 60)
-print(results_df[['Factor', 'Significant', 'Coef', 'P-value', 'Adj_R2', 'Delta_R2']].to_string(index=False))
+# Красивий вивід
+print("\n" + "=" * 80)
+print("🏆 РЕЗУЛЬТАТИ ЗМАГАННЯ МОДЕЛЕЙ (HORSE RACE RESULTS) 🏆")
+print("=" * 80)
+# Налаштування pandas для повного відображення тексту
+pd.set_option('display.max_colwidth', None)
+pd.set_option('display.width', 1000)
 
-print("\n--- ВИСНОВКИ ---")
-best_factor = results_df.iloc[0]
-print(f"1. Найсильніший фактор: {best_factor['Factor']} (R2 = {best_factor['Adj_R2']:.3f})")
-if results_df['Significant'].str.contains('✅').any():
-    print("2. Є статистично значущі соціальні драйвери.")
-else:
-    print("2. Жоден фактор не показав високої значущості окремо.")
+print(results_df[['Variables', 'Adj_R2', 'Delta_R2', 'Signif', 'Coef', 'P-value']].to_string(index=False))
+
+print("\n--- ЛЕГЕНДА ---")
+print("Coef / P-value для парних моделей виводяться у порядку змінних у назві.")
+print("Наприклад, для 'Part + Linking': перше число - це Part, друге - Linking.")
+
+# Аналіз лідера
+best_model = results_df.iloc[0]
+print(f"\n🥇 НАЙКРАЩА МОДЕЛЬ: {best_model['Variables']}")
+print(f"   R2 Adjusted: {best_model['Adj_R2']:.3f} (Приріст до бази: {best_model['Delta_R2'] * 100:.1f}%)")
