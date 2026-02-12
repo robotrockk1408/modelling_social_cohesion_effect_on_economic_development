@@ -190,14 +190,43 @@ else:
     base_model = model_ols_base
     base_vars = ['ln_K_c', 'ln_L_c']
 
-# Візуалізація бази
-plt.figure(figsize=(8, 5))
-sns.scatterplot(x=y, y=base_model.fittedvalues, color='red', s=100)
-plt.plot([y.min(), y.max()], [y.min(), y.max()], 'k--')
-plt.title(f'Baseline Model: Actual vs Predicted (Pseudo R2={get_pseudo_r2(y, base_model.fittedvalues):.2f})')
-plt.xlabel('Actual ln(GDP)')
-plt.ylabel('Predicted ln(GDP)')
-plt.grid(True)
+# # Візуалізація бази
+# plt.figure(figsize=(8, 5))
+# sns.scatterplot(x=y, y=base_model.fittedvalues, color='red', s=100)
+# plt.plot([y.min(), y.max()], [y.min(), y.max()], 'k--')
+# plt.title(f'Базова Модель: Емпіричний vs Прогнозований ВВП ( R2={base_model.rsquared_adj})')
+# plt.xlabel('Емпіричний ВВП (Log)')
+# plt.ylabel('Прогнозований ВВП (Log)')
+# plt.grid(True)
+# plt.show()
+
+# Візуалізація бази (Графік 1)
+plt.figure(figsize=(10, 6))
+
+# Точки
+sns.scatterplot(x=y, y=base_model.fittedvalues, color='red', s=100, label='Країни')
+
+# Лінія ідеального прогнозу
+plt.plot([y.min(), y.max()], [y.min(), y.max()], 'k--', label='Perfect Fit')
+
+# Додавання підписів країн
+# Використовуємо df_reg['Country'], переконуючись, що індекси співпадають з y
+for i in range(len(df_reg)):
+    try:
+        # Трохи зміщуємо текст (y + 0.02), щоб він не перекривав точку
+        plt.text(y.iloc[i], base_model.fittedvalues.iloc[i] + 0.02,
+                 df_reg['Country'].iloc[i],
+                 fontsize=9, ha='center', color='black')
+    except:
+        pass
+
+# Заголовок з форматованим R2 (3 знаки)
+r2_val = base_model.rsquared_adj if hasattr(base_model, 'rsquared_adj') else get_pseudo_r2(y, base_model.fittedvalues)
+plt.title(f'Базова Модель: Емпіричний vs Прогнозований ВВП (Adj. R²={r2_val:.3f})')
+plt.xlabel('Емпіричний ВВП (Log)')
+plt.ylabel('Прогнозований ВВП (Log)')
+plt.grid(True, alpha=0.3)
+plt.legend()
 plt.show()
 
 # ---------------------------------------------------------
@@ -232,6 +261,7 @@ models_to_test = [
     (['SC_Link'], 'Linking'),
     (['SC_Brid'], 'Bridging'),
     (['SC_Link_STD'], 'Polarization'),
+    (['SC_Civic'], 'Civic'),
     (['SC_Part', 'SC_Link'], 'Part + Linking'),
     (['SC_Part', 'SC_Link_STD'], 'Part + Polarization'),  # Key Model
     (['SC_Part', 'SC_Brid'], 'Part + Bridging')
@@ -625,31 +655,119 @@ if len(df_stress) > 0:
         print("⚠️ ПРОВАЛ: У 2021 році працювали інші закони (COVID), модель 2019 року не впоралась.")
 else:
     print("❌ Немає даних для тесту 2021.")
+# # ---------------------------------------------------------
+# # ЕТАП V: ФІНАЛЬНА ВІЗУАЛІЗАЦІЯ
+# # ---------------------------------------------------------
+# print("\n" + "=" * 60)
+# print("ЕТАП V: ФІНАЛЬНИЙ ГРАФІК")
+# print("=" * 60)
+#
+# plt.figure(figsize=(10, 6))
+#
+# # Точки
+# plt.scatter(y, base_model.fittedvalues, color='red', alpha=0.5, label='Базова Модель', s=80)
+# plt.scatter(y, best_model_res.fittedvalues, color='green', alpha=0.8, label=f'Фінальна Модель ({best_model_name})', s=80)
+#
+# # Діагональ
+# plt.plot([y.min(), y.max()], [y.min(), y.max()], 'k--', linewidth=2, label='Perfect Fit')
+#
+# # З'єднувальні лінії (показують покращення)
+# for i in range(len(y)):
+#     plt.plot([y[i], y[i]], [base_model.fittedvalues[i], best_model_res.fittedvalues[i]], 'gray', alpha=0.3)
+#
+# plt.title('Вплив Соціальної Згуртованості: Базова Модель vs Фінальна Модель')
+# plt.xlabel('Емпіричний ВВП (Log)')
+# plt.ylabel('Прогнозований ВВП (Log)')
+# plt.legend()
+# plt.grid(True, alpha=0.3)
+# plt.show()
+
 # ---------------------------------------------------------
-# ЕТАП V: ФІНАЛЬНА ВІЗУАЛІЗАЦІЯ
+# ЕТАП V: ФІНАЛЬНА ВІЗУАЛІЗАЦІЯ (ГРАФІК 2 - SMART LABELS)
 # ---------------------------------------------------------
 print("\n" + "=" * 60)
 print("ЕТАП V: ФІНАЛЬНИЙ ГРАФІК")
 print("=" * 60)
 
-plt.figure(figsize=(10, 6))
+plt.figure(figsize=(12, 8))
 
-# Точки
-plt.scatter(y, base_model.fittedvalues, color='red', alpha=0.5, label='Baseline (Econ Only)', s=80)
-plt.scatter(y, best_model_res.fittedvalues, color='green', alpha=0.8, label=f'Final Model ({best_model_name})', s=80)
+# 1. Точки
+# Базова (червона, напівпрозора)
+plt.scatter(y, base_model.fittedvalues, color='red', alpha=0.25, label='Базова (K+L)', s=60)
+# Фінальна (зелена, чітка)
+plt.scatter(y, best_model_res.fittedvalues, color='green', alpha=0.9, label=f'Фінальна ({best_model_name})', s=100)
 
-# Діагональ
-plt.plot([y.min(), y.max()], [y.min(), y.max()], 'k--', linewidth=2, label='Perfect Fit')
+# 2. Діагональ
+plt.plot([y.min(), y.max()], [y.min(), y.max()], 'k--', linewidth=1.5, label='Perfect Fit')
 
-# З'єднувальні лінії (показують покращення)
+# 3. З'єднувальні лінії
 for i in range(len(y)):
-    plt.plot([y[i], y[i]], [base_model.fittedvalues[i], best_model_res.fittedvalues[i]], 'gray', alpha=0.3)
+    plt.plot([y.iloc[i], y.iloc[i]],
+             [base_model.fittedvalues.iloc[i], best_model_res.fittedvalues.iloc[i]],
+             'gray', alpha=0.2)
 
-plt.title('Impact of Social Capital: Economic Baseline vs Final Model')
-plt.xlabel('Actual GDP (Log)')
-plt.ylabel('Predicted GDP (Log)')
-plt.legend()
+# 4. РОЗУМНІ ПІДПИСИ (Тільки для фінальної моделі)
+# Список країн, які ми хочемо бачити обов'язково
+priority_countries = ['UA', 'DE', 'FR', 'PL', 'CZ', 'RO', 'BG', 'LU', 'IE', 'NL', 'ES', 'IT', 'SE', 'FI']
+
+
+# Допоміжна функція для перевірки накладання (проста)
+def is_too_close(val, others, threshold=0.05):
+    for o in others:
+        if abs(val - o) < threshold: return True
+    return False
+
+
+used_y_positions = []
+
+for i in range(len(y)):
+    country = df_reg['Country'].iloc[i]
+    x_pos = y.iloc[i]
+    y_pos = best_model_res.fittedvalues.iloc[i]  # Зелена точка
+
+    # Визначаємо, чи це "далека" точка (аутлаєр)
+    residual = abs(x_pos - y_pos)
+    is_outlier = residual > 0.15  # Поріг для підпису аутлаєрів
+
+    # Підписуємо тільки пріоритетні або аутлаєрів, щоб не було "каші"
+    if country in priority_countries or is_outlier:
+
+        # Визначаємо зміщення (верх/низ) залежно від того, де точка відносно діагоналі
+        # Якщо точка НИЖЧЕ діагоналі -> підпис знизу
+        # Якщо ВИЩЕ -> підпис зверху
+        if y_pos < x_pos:
+            offset = -0.06
+            va = 'top'
+        else:
+            offset = 0.04
+            va = 'bottom'
+
+        # Додатковий зсув для України, щоб виділити
+        if country == 'UA':
+            font_weight = 'bold'
+            font_size = 11
+            color = 'red'
+            bbox = dict(facecolor='white', alpha=0.8, edgecolor='red')
+        else:
+            font_weight = 'normal'
+            font_size = 9
+            color = 'darkgreen'
+            bbox = dict(facecolor='white', alpha=0.5, edgecolor='none', pad=0.5)
+
+        plt.text(x_pos, y_pos + offset, country,
+                 fontsize=font_size, ha='center', va=va,
+                 fontweight=font_weight, color=color, bbox=bbox)
+
+# Отримуємо R2 для заголовка (безпечно)
+base_r2 = base_model.rsquared_adj if hasattr(base_model, 'rsquared_adj') else 0
+best_r2 = best_model_res.rsquared_adj if hasattr(best_model_res, 'rsquared_adj') else 0
+
+plt.title(f'Вплив Соціальної Згуртованості: Покращення Прогнозу\nAdj. R²: {base_r2:.3f} ➝ {best_r2:.3f}')
+plt.xlabel('Емпіричний ВВП (Log)')
+plt.ylabel('Прогнозований ВВП (Log)')
+plt.legend(loc='upper left')
 plt.grid(True, alpha=0.3)
+plt.tight_layout()
 plt.show()
 
 print("\n🎉 Аналіз завершено.")
