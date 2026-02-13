@@ -39,21 +39,39 @@ factors_to_test = [
     'Linking_std'     # Гальмо (Polarization)
 ]
 
-# Фільтрація і підготовка
+# --- ВИПРАВЛЕННЯ: АГРЕГАЦІЯ ПАНЕЛЬНИХ ДАНИХ (СЕРЕДНЄ) ---
+print(f"\n⚙️ Агрегація даних: обчислення середніх значень соціо-факторів за період...")
+
 available_factors = [f for f in factors_to_test if f in df.columns]
-cols_needed = ['Country', 'WB_Name', col_start, col_end] + available_factors
 
-df_conv = df[cols_needed].dropna().copy() # .copy() щоб уникнути SettingWithCopyWarning
+# Створюємо словник правил для агрегації
+# Для ВВП беремо 'first' (бо значення за 2017/2022 однакові у всіх рядках однієї країни)
+# Для факторів беремо 'mean' (середнє за всі роки спостережень)
+agg_rules = {
+    col_start: 'first',
+    col_end: 'first'
+}
+for fac in available_factors:
+    agg_rules[fac] = 'mean'
 
-# Розрахунок росту
+# Групуємо по країні
+# Використовуємо groupby, щоб "схлопнути" всі роки в один рядок для кожної країни
+df_conv = df.groupby(['Country', 'WB_Name']).agg(agg_rules).reset_index()
+
+# Видаляємо пропуски після агрегації
+df_conv = df_conv.dropna()
+
+print(f"✅ Дані успішно згорнуто. Унікальних країн: {len(df_conv)}")
+# --------------------------------------------------------
+
+# Розрахунок росту (без змін)
 df_conv['Growth'] = (np.log(df_conv[col_end]) - np.log(df_conv[col_start])) / (end_year - start_year)
 df_conv['ln_Initial_GDP'] = np.log(df_conv[col_start])
 
-# --- ДОДАНО: ЦЕНТРУВАННЯ ---
+# --- ЦЕНТРУВАННЯ (без змін) ---
 mean_gdp_initial = df_conv['ln_Initial_GDP'].mean()
 df_conv['ln_Initial_GDP_c'] = df_conv['ln_Initial_GDP'] - mean_gdp_initial
 print(f"💡 Стартовий ВВП центровано (Середнє значення ln_GDP = {mean_gdp_initial:.4f})")
-# -----------------------------
 
 print(f"\nАналіз росту за {start_year}-{end_year}. Країн у вибірці: {len(df_conv)}")
 
@@ -62,6 +80,14 @@ results = []
 
 # --- Базова Модель (Base) ---
 mod_base = smf.ols('Growth ~ ln_Initial_GDP_c', data=df_conv).fit()
+print("\n" + "=" * 80)
+print("🏆 ДЕТАЛЬНИЙ ЗВІТ БАЗОВОЇ МОДЕЛІ КОНВЕРГЕНЦІЇ (ЄС)")
+print("=" * 80)
+
+base_formula = 'Growth ~ ln_Initial_GDP_c'
+mod_base_conv = smf.ols(base_formula, data=df_conv).fit()
+
+print(mod_base_conv.summary())
 results.append({
     'Model': 'Base (Econ Only)',
     'Beta (Speed)': mod_base.params['ln_Initial_GDP_c'],
@@ -87,7 +113,7 @@ for fac in available_factors:
         'Adj_R2': model.rsquared_adj
     })
 
-# 4. ДЕТАЛЬНИЙ ЗВІТ ДЛЯ НАЙКРАЩОЇ МОДЕЛІ (Civic)
+# 4. ДЕТАЛЬНИЙ ЗВІТ ДЛЯ БАЗОВОЇ І НАЙКРАЩОЇ МОДЕЛЕЙ (Civic)
 print("\n" + "=" * 80)
 print("🏆 ДЕТАЛЬНИЙ ЗВІТ НАЙКРАЩОЇ МОДЕЛІ КОНВЕРГЕНЦІЇ (ЄС)")
 print("=" * 80)
