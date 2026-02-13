@@ -26,7 +26,7 @@ col_inv = f'Capital_Form_{start_year}' # Інвестиції на початк�
 col_edu = f'Edu_Exp_{start_year}'      # Освіта на початку періоду
 
 # Фільтруємо
-cols_needed = ['Country', col_gdp_start, col_gdp_end, col_inv, col_edu, 'Bridging', 'Connectedness_std']
+cols_needed = ['Country', col_gdp_start, col_gdp_end, col_inv, col_edu, 'Bridging', 'Linking_std']
 df_battle = df[cols_needed].dropna()
 
 # Трансформації

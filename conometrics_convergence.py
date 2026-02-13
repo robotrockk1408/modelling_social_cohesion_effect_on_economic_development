@@ -24,10 +24,10 @@ col_end = f'GDP_PPP_{end_year}'
 # Список факторів для тестування
 factors_to_test = [
     'Participation',  # Двигун (Action)
-    'Connectedness',  # Мастило (Trust)
+    'Linking',  # Мастило (Trust)
     'Bridging',  # Відкритість (Tolerance)
     'Civic',  # Дотримання норм (Законослухняність)
-    'Connectedness_std'  # Гальмо (Polarization)
+    'Linking_std'  # Гальмо (Polarization)
 ]
 
 # Фільтрація і підготовка
