@@ -26,7 +26,7 @@ labels = [
     'Polarization\n(Поляризація)',
     'Bridging\n(Відкритість)',
     'Participation\n(Громад. активність)',
-    'Civic Norms\n(Громад. мораль)'
+    'Civic Norms\n(Суспільна мораль)'
 ]
 
 # Перевірка колонок
