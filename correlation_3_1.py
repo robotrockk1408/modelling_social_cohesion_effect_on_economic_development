@@ -4,6 +4,9 @@ import os
 import re
 from functools import reduce # Потрібно для масового злиття таблиць
 
+# =================================================================
+# CPI
+# =================================================================
 # Налаштування шляхів до файлів
 folder_path = "data/raw_3_1"
 file_old_history = os.path.join(folder_path, "CPI_2005_2011_history.xlsx")
@@ -63,7 +66,9 @@ if panel_data:
 else:
     print("Дані не знайдено або сталася помилка.")
 
+# =================================================================
 ### FSI #######
+# =================================================================
 
 #Припускається, що cpi_df у вас вже створено на попередньому етапі
 cpi_df = final_df.copy()
@@ -134,7 +139,7 @@ for file in fsi_files:
         print(f"Помилка читання {filename}: {e}")
 
 # =================================================================
-# ЗБІРКА ТА ЗЛИТТЯ ДАТАФРЕЙМІВ
+# ЗБІРКА ТА ЗЛИТТЯ ДАТАФРЕЙМІВ CPI i FSI
 # =================================================================
 if fsi_data:
     # 1. Формуємо єдиний датафрейм FSI
@@ -181,6 +186,31 @@ def clean_year_col(df):
     df['year'] = pd.to_numeric(df['year'], errors='coerce').astype('Int64')
     return df
 
+# =================================================================
+# Допоміжна функція для інтерполяції
+# =================================================================
+def fill_missing_years(df, score_col):
+    """
+    Створює безперервний ряд років від мінімального до максимального
+    і заповнює пропуски лінійною інтерполяцією.
+    """
+    df['year'] = df['year'].astype(int)
+    df = df.sort_values('year')
+
+    # Створюємо повний фрейм з усіма роками (без пропусків)
+    min_year, max_year = df['year'].min(), df['year'].max()
+    all_years = pd.DataFrame({'year': range(min_year, max_year + 1)})
+
+    # Зливаємо (робочі роки залишаться, для пропущених з'явиться NaN)
+    df_full = pd.merge(all_years, df, on='year', how='left')
+
+    # Магія Pandas: лінійна інтерполяція заповнює NaN середніми значеннями
+    df_full[score_col] = df_full[score_col].interpolate(method='linear')
+
+    # Відновлюємо назву країни для нових згенерованих рядків
+    df_full['country'] = 'Ukraine'
+
+    return df_full
 
 # =================================================================
 # 1. Index of Economic Freedom (Heritage)
@@ -202,34 +232,52 @@ except Exception as e:
 try:
     print("Обробка: hdr-data...")
     df_hdr = pd.read_excel(os.path.join(folder_path, "hdr-data.xlsx"))
-    df_hdr = df_hdr[(df_hdr['country'] == 'Ukraine') & (df_hdr['indicator'] == 'hdi')].copy()
-    df_hdr = df_hdr[['country', 'year', 'value']]
-    df_hdr.columns = ['country', 'year', 'hdi_score']
-    df_hdr['hdi_score'] = pd.to_numeric(df_hdr['hdi_score'], errors='coerce')
-    dataframes_to_merge.append(clean_year_col(df_hdr))
+
+    # Бронебійна фільтрація (ігнорує великі/маленькі літери та шукає частковий збіг)
+    mask_country = df_hdr['country'].astype(str).str.contains('Ukraine', case=False, na=False)
+    mask_indicator = df_hdr['indicator'].astype(str).str.contains('hdi|human development', case=False, na=False)
+
+    df_hdr = df_hdr[mask_country & mask_indicator].copy()
+
+    # Якщо все одно порожньо, додамо рядок для дебагінгу
+    if df_hdr.empty:
+        print("Діагностика! Доступні індикатори для України:")
+        # Виводимо всі унікальні індикатори, які взагалі є для України в цьому файлі
+        ukr_all = df_hdr[df_hdr['country'].astype(str).str.contains('Ukraine', case=False, na=False)]
+        print(ukr_all['indicator'].unique())
+    else:
+        df_hdr = df_hdr[['country', 'year', 'value']]
+        df_hdr.columns = ['country', 'year', 'hdi_score']
+        df_hdr['hdi_score'] = pd.to_numeric(df_hdr['hdi_score'], errors='coerce')
+        print(df_hdr.head())  # Показуємо перші 5 рядків замість усього датафрейму
+        dataframes_to_merge.append(clean_year_col(df_hdr))
+
 except Exception as e:
     print(f"Помилка HDR (HDI): {e}")
-
 # =================================================================
 # 3. EGDI (E-Government Development Index) - ШИРОКИЙ ФОРМАТ
 # =================================================================
 try:
     print("Обробка: EGDI...")
     df_egdi = pd.read_csv(os.path.join(folder_path, "EGDI.csv"))
-    # Шукаємо рядок України
     df_egdi = df_egdi[df_egdi['REF_AREA_LABEL'].str.contains('Ukraine', case=False, na=False)]
-    # Залишаємо лише сам індекс (відкидаємо субіндекси, якщо вони є)
     df_egdi = df_egdi[df_egdi['INDICATOR_LABEL'].str.contains('E-Government Development Index', case=False, na=False)]
 
-    # Знаходимо всі колонки, які є роками (складаються лише з цифр)
     year_cols = [col for col in df_egdi.columns if str(col).isdigit()]
 
-    # MELT: перетворюємо широку таблицю на довгу
     df_egdi_long = df_egdi.melt(id_vars=['REF_AREA_LABEL'], value_vars=year_cols,
                                 var_name='year', value_name='egdi_score')
     df_egdi_long = df_egdi_long.rename(columns={'REF_AREA_LABEL': 'country'})
     df_egdi_long['egdi_score'] = pd.to_numeric(df_egdi_long['egdi_score'], errors='coerce')
-    dataframes_to_merge.append(clean_year_col(df_egdi_long))
+
+    # Відкидаємо порожні значення (ті роки, де ООН взагалі не публікувало звіт)
+    df_egdi_long = df_egdi_long.dropna(subset=['egdi_score'])
+
+    # ЗАСТОСОВУЄМО ІНТЕРПОЛЯЦІЮ
+    df_egdi_interpolated = fill_missing_years(df_egdi_long, 'egdi_score')
+
+    dataframes_to_merge.append(clean_year_col(df_egdi_interpolated))
+    print("EGDI інтерпольовано успішно.")
 except Exception as e:
     print(f"Помилка EGDI: {e}")
 
@@ -240,14 +288,20 @@ try:
     print("Обробка: EGOV_DATA_history...")
     df_egov = pd.read_csv(os.path.join(folder_path, "EGOV_DATA_history.csv"))
     df_egov = df_egov[df_egov['Country Name'] == 'Ukraine'].copy()
-    # Беремо лише E-Participation, оскільки E-Government вже є вище
+
     df_egov = df_egov[['Country Name', 'Survey Year', 'E-Participation Index']]
     df_egov.columns = ['country', 'year', 'epart_score']
     df_egov['epart_score'] = pd.to_numeric(df_egov['epart_score'], errors='coerce')
-    dataframes_to_merge.append(clean_year_col(df_egov))
+
+    df_egov = df_egov.dropna(subset=['epart_score'])
+
+    # ЗАСТОСОВУЄМО ІНТЕРПОЛЯЦІЮ
+    df_egov_interpolated = fill_missing_years(df_egov, 'epart_score')
+
+    dataframes_to_merge.append(clean_year_col(df_egov_interpolated))
+    print("E-Participation інтерпольовано успішно.")
 except Exception as e:
     print(f"Помилка EGOV (E-Participation): {e}")
-
 # =================================================================
 # 5. Democracy Index - ШИРОКИЙ ФОРМАТ
 # =================================================================
@@ -287,7 +341,7 @@ except Exception as e:
 # =================================================================
 try:
     print("Обробка: Doing Business...")
-    df_db = pd.read_excel(os.path.join(folder_path, "P_Data_Extract_From_Doing_Business.xlsx"))
+    df_db = pd.read_excel(os.path.join(folder_path, "P_Data_Extract_From_Doing_Business_work.xlsx"))
     df_db = df_db[df_db['Country Name'] == 'Ukraine']
 
     # Шукаємо колонки, які містять роки у форматі "2007 [YR2007]"
@@ -310,52 +364,176 @@ except Exception as e:
 # =================================================================
 # 8 & 9. Global Competitiveness Index (2007 та 2017) - ШИРОКІ ФОРМАТИ
 # =================================================================
-def process_gci(filepath):
-    df_gci = pd.read_csv(filepath)
-    df_gci = df_gci[df_gci['REF_AREA_LABEL'].str.contains('Ukraine', case=False, na=False)]
-    df_gci = df_gci[df_gci['INDICATOR_LABEL'].str.contains('Global Competitiveness Index', case=False, na=False)]
-
-    # Фільтруємо лише рядки з підсумковим Score/Value (відкидаємо Rank та інше)
-    if 'UNIT_MEASURE_LABEL' in df_gci.columns:
-        df_gci = df_gci[df_gci['UNIT_MEASURE_LABEL'].str.contains('Score|Value', case=False, na=False)]
-
-    year_cols = [col for col in df_gci.columns if str(col).isdigit()]
-    df_gci_long = df_gci.melt(id_vars=['REF_AREA_LABEL'], value_vars=year_cols,
-                              var_name='year', value_name='gci_score')
-    df_gci_long = df_gci_long.rename(columns={'REF_AREA_LABEL': 'country'})
-    df_gci_long['gci_score'] = pd.to_numeric(df_gci_long['gci_score'], errors='coerce')
-    return df_gci_long[['country', 'year', 'gci_score']]
-
-
-try:
-    print("Обробка: GCI 2007 та 2017...")
-    df_gci_07 = process_gci(os.path.join(folder_path, "GCI_2007.csv"))
-    df_gci_17 = process_gci(os.path.join(folder_path, "GCI_2017.csv"))
-
-    # Зшиваємо обидва GCI докупи по вертикалі, видаляємо дублікати років
-    df_gci_combined = pd.concat([df_gci_07, df_gci_17]).dropna(subset=['gci_score'])
-    df_gci_combined = df_gci_combined.drop_duplicates(subset=['year'])
-    dataframes_to_merge.append(clean_year_col(df_gci_combined))
-except Exception as e:
-    print(f"Помилка GCI: {e}")
+# Словник мапінгу для задачі 6 (дозволяє звести старі та нові назви в єдині колонки)
+gci_mapping = {
+    'Cooperation in labor-employer relations, 1-7 (best)': 'gci_lab_empl_coop',
+    'GCI 4.0: Cooperation in labour-employer relations (1-7)': 'gci_lab_empl_coop',
+    'Global Competitiveness Index': 'gci_index',
+    'GCI 4.0: Global Competitiveness Index 4.0': 'gci_index',
+    '1st pillar: Institutions': 'gci_inst',
+    'GCI 4.0: 1st pillar: Institutions': 'gci_inst',
+    '5th pillar: Higher education and training': 'gci_ed',
+    'GCI 4.0: 6th pillar: Skills': 'gci_ed',
+    '7th pillar: Labor market efficiency': 'gci_lab_market',
+    'GCI 4.0: 8th pillar: Labor market': 'gci_lab_market'
+}
 
 # =================================================================
-# 10. Gini Index - ШИРОКИЙ ФОРМАТ
+# ЗАДАЧІ 1, 2, 3, 4: Обробка файлу GCI_2007
+# =================================================================
+
+# 1. Стягнути дані з GCI_2007
+df_2007 = pd.read_csv(os.path.join(folder_path, "GCI_2007.csv"))
+
+# 2. Відфільтрувати записи для України
+df_2007 = df_2007[df_2007['REF_AREA_LABEL'].str.contains('Ukraine', case=False, na=False)]
+
+# 3. Обрати цільові індикатори та юніти вимірювання
+indicators_2007 = [
+    'Cooperation in labor-employer relations, 1-7 (best)',
+    'Global Competitiveness Index',
+    '1st pillar: Institutions',
+    '5th pillar: Higher education and training',
+    '7th pillar: Labor market efficiency'
+]
+units_2007 = ['1-7 scale', 'Index']
+
+# Застосовуємо фільтри (залишаємо лише те, що є в списках)
+df_2007 = df_2007[df_2007['INDICATOR_LABEL'].isin(indicators_2007)]
+df_2007 = df_2007[df_2007['UNIT_MEASURE_LABEL'].isin(units_2007)]
+
+# Перетворюємо роки (з колонок у рядки) за допомогою melt
+year_cols_07 = [col for col in df_2007.columns if str(col).isdigit()]
+df_2007_long = df_2007.melt(id_vars=['INDICATOR_LABEL'], value_vars=year_cols_07,
+                            var_name='year', value_name='raw_score')
+
+df_2007_long['year'] = pd.to_numeric(df_2007_long['year']).astype(int)
+df_2007_long['raw_score'] = pd.to_numeric(df_2007_long['raw_score'], errors='coerce')
+
+# 4. Нормалізувати обрані змінні в шкалу 0-100
+# Оскільки всі обрані змінні у 2007 році вимірюються за шкалою 1-7, формула одна: ((x - 1) / 6) * 100
+df_2007_long['norm_score'] = ((df_2007_long['raw_score'] - 1) / 6) * 100
+
+# Застосовуємо мапінг назв
+df_2007_long['mapped_name'] = df_2007_long['INDICATOR_LABEL'].map(gci_mapping)
+# Відкидаємо пусті значення, залишаємо лише потрібні колонки
+df_2007_clean = df_2007_long[['year', 'mapped_name', 'norm_score']].dropna(subset=['norm_score'])
+
+
+# =================================================================
+# ЗАДАЧІ 1, 2, 5: Обробка файлу GCI_2017
+# =================================================================
+
+# 1. Стягнути дані з GCI_2017
+df_2017 = pd.read_csv(os.path.join(folder_path, "GCI_2017.csv"))
+
+# 2. Відфільтрувати записи для України
+df_2017 = df_2017[df_2017['REF_AREA_LABEL'].str.contains('Ukraine', case=False, na=False)]
+
+# 5. Обрати індикатори GCI 4.0 та юніти за 2018-2019 роки
+indicators_2017 = [
+    'GCI 4.0: Cooperation in labour-employer relations (1-7)',
+    'GCI 4.0: Global Competitiveness Index 4.0',
+    'GCI 4.0: 1st pillar: Institutions',
+    'GCI 4.0: 6th pillar: Skills',
+    'GCI 4.0: 8th pillar: Labor market'
+]
+units_2017 = ['Score', '0-100 scale']
+
+# Застосовуємо фільтри
+df_2017 = df_2017[df_2017['INDICATOR_LABEL'].isin(indicators_2017)]
+df_2017 = df_2017[df_2017['UNIT_MEASURE_LABEL'].isin(units_2017)]
+
+# Перетворюємо у довгий формат
+year_cols_17 = [col for col in df_2017.columns if str(col).isdigit()]
+df_2017_long = df_2017.melt(id_vars=['INDICATOR_LABEL'], value_vars=year_cols_17,
+                            var_name='year', value_name='raw_score')
+
+df_2017_long['year'] = pd.to_numeric(df_2017_long['year']).astype(int)
+df_2017_long['raw_score'] = pd.to_numeric(df_2017_long['raw_score'], errors='coerce')
+
+# Фільтруємо ТІЛЬКИ 2018 і 2019 роки
+df_2017_long = df_2017_long[df_2017_long['year'].isin([2018, 2019])]
+
+df_2017_long['norm_score'] = df_2017_long['raw_score']
+
+# Застосовуємо мапінг назв
+df_2017_long['mapped_name'] = df_2017_long['INDICATOR_LABEL'].map(gci_mapping)
+df_2017_clean = df_2017_long[['year', 'mapped_name', 'norm_score']].dropna(subset=['norm_score'])
+
+
+# =================================================================
+# ЗАДАЧА 6: Об'єднати індикатори в один панельний датафрейм `gci`
+# =================================================================
+
+# Зшиваємо рядки з обох періодів (2007-2017 та 2018-2019)
+gci_combined = pd.concat([df_2007_clean, df_2017_clean], ignore_index=True)
+
+# Розгортаємо у фінальний широкий датафрейм (pivot_table)
+# Роки стають рядками, а змаплені імена індикаторів - колонками
+gci = gci_combined.pivot_table(
+    index='year',
+    columns='mapped_name',
+    values='norm_score'
+).reset_index()
+
+# Додаємо колонку 'country' на перше місце для формату панельних даних
+gci.insert(0, 'country', 'Ukraine')
+dataframes_to_merge.append(clean_year_col(gci))
+
+# =================================================================
+# 10. Gini Index - ШИРОКИЙ ФОРМАТ (Стандарт Світового банку)
 # =================================================================
 try:
     print("Обробка: gini_index...")
-    df_gini = pd.read_excel(os.path.join(folder_path, "gini_index.xlsx"))
-    df_gini = df_gini[df_gini['Country Name'] == 'Ukraine']
+    file_path = os.path.join(folder_path, "gini_index_3.csv")
 
+    # Читаємо файл, одразу пропускаючи перші 4 рядки з метаданими
+    df_gini = pd.read_csv(file_path, skiprows=4)
+
+    # Легке очищення заголовків: переводимо в нижній регістр
+    df_gini.columns = df_gini.columns.astype(str).str.lower().str.strip()
+
+    # Визначаємо колонку з країною
+    country_col = 'country name' if 'country name' in df_gini.columns else 'country'
+
+    # Фільтруємо Україну
+    df_gini = df_gini[df_gini[country_col].astype(str).str.contains('Ukraine', case=False, na=False)]
+
+    # Знаходимо всі колонки, які є роками (складаються лише з цифр)
     year_cols = [col for col in df_gini.columns if str(col).isdigit()]
-    df_gini_long = df_gini.melt(id_vars=['Country Name'], value_vars=year_cols,
+
+    # Розгортаємо широку таблицю у довгий панельний формат
+    df_gini_long = df_gini.melt(id_vars=[country_col], value_vars=year_cols,
                                 var_name='year', value_name='gini_score')
-    df_gini_long = df_gini_long.rename(columns={'Country Name': 'country'})
+
+    # Приводимо до нашого єдиного стандарту назв
+    df_gini_long = df_gini_long.rename(columns={country_col: 'country'})
+    df_gini_long['country'] = 'Ukraine'
     df_gini_long = df_gini_long[['country', 'year', 'gini_score']]
+
+    # Перетворюємо індекс на числа та відкидаємо порожні роки
     df_gini_long['gini_score'] = pd.to_numeric(df_gini_long['gini_score'], errors='coerce')
+    df_gini_long = df_gini_long.dropna(subset=['gini_score'])
+
+    print(df_gini_long.head())  # Виводимо перші рядки для перевірки
     dataframes_to_merge.append(clean_year_col(df_gini_long))
+
 except Exception as e:
     print(f"Помилка Gini Index: {e}")
+# =================================================================
+# 11. Capital Investment regional distribution (from cap_investment_prepro_3_1
+# =================================================================
+try:
+    print("Обробка: cap_investment...")
+    file_path = os.path.join(folder_path, "Calculated_Capital_Investment_Metrics.csv")
+
+    # Читаємо файл
+    df_capinv = pd.read_csv(file_path)
+    dataframes_to_merge.append(clean_year_col(df_capinv))
+
+except Exception as e:
+    print(f"Помилка cap_investment: {e}")
 
 # =================================================================
 # ФІНАЛЬНЕ МАСОВЕ ЗЛИТТЯ ВСІХ ДАТАФРЕЙМІВ
@@ -374,7 +552,7 @@ print("ГОТОВО! ФІНАЛЬНА ПАНЕЛЬНА МАТРИЦЯ ДЛЯ К�
 print("=" * 80)
 # Виводимо транспоновано або перші рядки для перевірки
 pd.set_option('display.max_columns', None)  # Щоб було видно всі колонки
-print(mega_master_df.tail(15))  # Показуємо останні 15 років, вони найважливіші
+print(mega_master_df.tail(20))  # Показуємо останні 15 років, вони найважливіші
 
 # Збереження для подальшого аналізу
 # mega_master_df.to_csv(os.path.join(folder_path, "MEGA_MASTER_PANEL_UKRAINE.csv"), index=False)
