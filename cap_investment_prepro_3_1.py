@@ -56,25 +56,41 @@ try:
     # 3. ФУНКЦІЯ РОЗРАХУНКУ КОЕФІЦІЄНТІВ (застосовується до кожного року)
     def calc_regional_metrics(group):
         vals = group['value']
+        N = len(vals)
         mean_val = vals.mean()
+        total_val = vals.sum()
 
         if mean_val == 0 or len(vals) == 0:
             return pd.Series({'cap_inv_cv': np.nan, 'cap_inv_uneven': np.nan, 'cap_inv_disp': np.nan})
 
-        # Коефіцієнт варіації (CV): (Стандартне відхилення / Середнє) * 100
+        # 1. Коефіцієнт варіації (CV): (Стандартне відхилення / Середнє) * 100
         cv = (vals.std() / mean_val) * 100
 
-        # Коефіцієнт нерівномірності: Max / Min (У скільки разів лідер випереджає аутсайдера)
+        # 2. Коефіцієнт нерівномірності: Max / Min (У скільки разів лідер випереджає аутсайдера)
         min_val = vals.min()
         uneven = (vals.max() / min_val) if min_val > 0 else np.nan
 
-        # Коефіцієнт диспропорції: (Max - Min) / Mean
+        # 3. Коефіцієнт диспропорції: (Max - Min) / Mean
         disp = (vals.max() - vals.min()) / mean_val
+
+        # 4. Децильний коефіцієнт (P90 / P10) - РОБАСТНИЙ
+        p90 = vals.quantile(0.90)
+        p10 = vals.quantile(0.10)
+        p90_p10_ratio = (p90 / p10) if p10 > 0 else np.nan
+
+        # 5. ІНДЕКС ГУВЕРА (Hoover Index), у %
+        # Рахуємо частку кожного регіону (share) та ідеальну частку (1/N)
+        shares = vals / total_val
+        ideal_share = 1.0 / N
+        # Сума модулів різниць, поділена на 2
+        hoover = 0.5 * np.sum(np.abs(shares - ideal_share)) * 100
 
         return pd.Series({
             'cap_inv_cv': cv,
             'cap_inv_uneven': uneven,
-            'cap_inv_disp': disp
+            'cap_inv_disp': disp,
+            'cap_inv_p90_p10': p90_p10_ratio,
+            'cap_inv_hoover': hoover
         })
 
 
