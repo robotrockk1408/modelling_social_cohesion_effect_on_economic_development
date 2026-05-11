@@ -20,7 +20,7 @@ df = df[(df['year'] >= 2004) & (df['year'] <= 2024)]
 # Видаляємо його, залишається 20 спостережень (2005-2024).
 df = df.dropna().reset_index(drop=True)
 
-# Відбираємо наші 3 ендогенні змінні
+# Відбираємо змінні для VAR (плюс додаємо bond_integral для фінального графіка)
 endog_vars = ['gdp_growth', 'inst_dynamic', 'bond_cycle']
 data = df[endog_vars]
 
@@ -44,13 +44,15 @@ p = 1
 print(f"\n--- Пошук порогу (Grid Search) ---")
 
 # 1. Формуємо матриці Y (поточний рік) та X (попередній рік t-1)
-# Беремо всі роки, починаючи з другого (бо для першого немає лагу)
 Y = data.iloc[1:].values
 X_lag = data.iloc[:-1].values
 
 # Порогова змінна q (беремо 'bond_cycle' поточного року t)
 q = data['bond_cycle'].iloc[1:].values
 years_valid = df['year'].iloc[1:].values
+
+# Витягуємо сирий (фактичний) індекс бондингу для графіка
+raw_bond = df['bond_integral'].iloc[1:].values
 
 # 2. Тримінг (Trimming 15%)
 q_sorted = np.sort(q)
@@ -80,7 +82,7 @@ for gamma in candidate_thresholds:
     X1, Y1 = X_lag[idx_r1], Y[idx_r1]
     ols.fit(X1, Y1)
     residuals1 = Y1 - ols.predict(X1)
-    ssr1 = np.sum(residuals1 ** 2)  # Сума квадратів залишків по всіх 3 рівняннях
+    ssr1 = np.sum(residuals1 ** 2)
 
     # Формуємо дані для Режиму 2 і рахуємо SSR
     X2, Y2 = X_lag[idx_r2], Y[idx_r2]
@@ -91,7 +93,6 @@ for gamma in candidate_thresholds:
     # Загальна похибка системи
     total_ssr = ssr1 + ssr2
 
-    # Шукаємо мінімум
     if total_ssr < min_ssr:
         min_ssr = total_ssr
         best_gamma = gamma
@@ -99,33 +100,54 @@ for gamma in candidate_thresholds:
 print(f"\n[РЕЗУЛЬТАТ] Оптимальний поріг (Gamma) знайдено: {best_gamma:.4f}")
 
 # =================================================================
-# ЕТАП 3: Аналіз Режимів
+# ЕТАП 3: Аналіз Режимів та Візуалізація
 # =================================================================
-# Розбиваємо роки згідно з найкращим знайденим порогом
 regime1_years = years_valid[q <= best_gamma].tolist()
 regime2_years = years_valid[q > best_gamma].tolist()
 
 print(f"\nРозбиття років по режимах:")
-print(f"Режим 1 (Низький бондинг/Стабілізація, <= {best_gamma:.4f}): {len(regime1_years)} років")
-print(regime1_years)
-print(f"Режим 2 (Високий бондинг/Криза, > {best_gamma:.4f}): {len(regime2_years)} років")
-print(regime2_years)
+print(f"Режим 1 (Низький бондинг/Системна стійкість, <= {best_gamma:.4f}): {len(regime1_years)} років")
+print(f"Режим 2 (Високий бондинг/Бондинговий дисбаланс, > {best_gamma:.4f}): {len(regime2_years)} років")
 
-# Візуалізація результату
-plt.figure(figsize=(10, 5))
-plt.plot(years_valid, q, marker='o', label='Цикл Згуртованості (Bond_cycle)', color='black')
-plt.axhline(y=best_gamma, color='r', linestyle='--', label=f'Оптимальний поріг: {best_gamma:.2f}')
+# ----------------- ВІЗУАЛІЗАЦІЯ -----------------
+fig, ax1 = plt.subplots(figsize=(12, 6))
 
-plt.fill_between(years_valid, q, best_gamma, where=(q > best_gamma),
-                 color='red', alpha=0.3, interpolate=True, label='Режим 2 (Виживання/Криза)')
-plt.fill_between(years_valid, q, best_gamma, where=(q <= best_gamma),
-                 color='blue', alpha=0.3, interpolate=True, label='Режим 1 (Модернізація)')
+# Лінія 1: Циклічна компонента (на лівій осі Y)
+line1 = ax1.plot(years_valid, q, marker='o', color='black', linewidth=2,
+                 label='HP-Цикл (Циклічна компонента)')
+# Лінія порогу
+hline = ax1.axhline(y=best_gamma, color='red', linestyle='--', linewidth=2,
+                    label=f'Оптимальний поріг ($\gamma = {best_gamma:.4f}$)')
 
-plt.title('Ідентифікація режимів TVAR (Відхилення від довгострокового тренду)', fontsize=14)
-plt.xlabel('Рік')
-plt.ylabel('HP-Цикл (Бондинг)')
-plt.xticks(years_valid, rotation=45)
-plt.legend()
-plt.grid(True, linestyle=':', alpha=0.7)
+# Заливка режимів (за циклічною компонентою)
+fill1 = ax1.fill_between(years_valid, q, best_gamma, where=(q > best_gamma),
+                         color='red', alpha=0.3, interpolate=True, label='Режим 2 (Бондинговий дисбаланс)')
+fill2 = ax1.fill_between(years_valid, q, best_gamma, where=(q <= best_gamma),
+                         color='blue', alpha=0.3, interpolate=True, label='Режим 1 (Системна стійкість)')
+
+ax1.set_xlabel('Рік', fontsize=12)
+ax1.set_ylabel('Відхилення циклу (HP-Cycle)', fontsize=12, color='black')
+ax1.set_xticks(years_valid)
+ax1.tick_params(axis='x', rotation=45)
+ax1.grid(True, linestyle=':', alpha=0.7)
+
+# Лінія 2: Фактичний тренд бондингу (на правій осі Y)
+ax2 = ax1.twinx()
+line2 = ax2.plot(years_valid, raw_bond, marker='s', color='gray', linestyle='-.', alpha=0.6,
+                 label='Фактичний індекс бондингу (PCA)')
+ax2.set_ylabel('Інтегральний індекс (PCA Score)', fontsize=12, color='gray')
+ax2.tick_params(axis='y', labelcolor='gray')
+
+# Об'єднання легенди з обох осей
+lines = line1 + [hline] + line2
+labels = [l.get_label() for l in lines]
+# Додаємо патчі (заливки) до легенди
+import matplotlib.patches as mpatches
+patch1 = mpatches.Patch(color='red', alpha=0.3, label='Режим 2 (Бондинговий дисбаланс)')
+patch2 = mpatches.Patch(color='blue', alpha=0.3, label='Режим 1 (Системна стійкість)')
+ax1.legend(lines + [patch1, patch2], labels + ['Режим 2 (Бондинговий дисбаланс)', 'Режим 1 (Системна стійкість)'],
+           loc='upper left', fontsize=10, framealpha=0.9)
+
+plt.title('Рисунок 1. Динаміка бондингового соціального капіталу в Україні (2004–2024 рр.)', fontsize=14, pad=15)
 plt.tight_layout()
 plt.show()

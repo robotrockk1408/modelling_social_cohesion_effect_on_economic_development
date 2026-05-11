@@ -188,7 +188,7 @@ df_tvar = df_master[tvar_columns].copy()
 
 # Зберігаємо фінальний датасет
 tvar_output_path = os.path.join(folder_path, "TVAR_READY_DATASET.csv")
-df_tvar.to_csv(tvar_output_path, index=False)
+# df_tvar.to_csv(tvar_output_path, index=False)
 
 print(f"\n7. ГОТОВО! Дані для TVAR збережено у файл: {tvar_output_path}")
 print("Ваші 3 змінні для ендогенного вектора та порогу повністю готові до економетричного моделювання.")
