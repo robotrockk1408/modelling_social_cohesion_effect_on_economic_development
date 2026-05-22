@@ -65,9 +65,9 @@ sns.heatmap(
     linewidths=.5,
     cbar_kws={"shrink": .8}
 )
-plt.title("Кореляція Спірмена: Згуртованість vs Економіка (p < 0.05)", fontsize=14, pad=20)
+plt.title("Кореляційна матриця Спірмена: Згуртованість і Економіка (p < 0.05)", fontsize=14, pad=20)
 plt.xlabel("Соціально-економічні показники")
-plt.ylabel("Індикатори соціального капіталу (Легатум)")
+plt.ylabel("Індикатори соціального капіталу (Legatum Institute)")
 plt.xticks(rotation=45, ha='right')
 plt.tight_layout()
 plt.show()
